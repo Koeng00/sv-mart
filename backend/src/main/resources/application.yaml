@@ -1,3 +1,52 @@
+server:
+  port: 8080
+
 spring:
   application:
-    name: backend
+    name: sv-mart-api
+  config:
+    import: optional:file:../.env[.properties]
+  threads:
+    virtual:
+      enabled: true
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:sv_mart}
+    username: ${POSTGRES_USER:sv_mart_app}
+    password: ${POSTGRES_PASSWORD:change_me_strong_password}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
+
+  jackson:
+    default-property-inclusion: non_null
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  jwt:
+    secret: ${JWT_SECRET}
+    access-exp-minutes: ${JWT_ACCESS_EXP_MINUTES:15}
+    refresh-exp-days: ${JWT_REFRESH_EXP_DAYS:14}
+  bootstrap:
+    admin-username: ${APP_BOOTSTRAP_ADMIN_USERNAME:admin}
+    admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:ChangeMe123!}
+  storage:
+    provider: ${STORAGE_PROVIDER:LOCAL}
+    local-path: ${STORAGE_LOCAL_PATH:../data/uploads}
