@@ -934,3 +934,210 @@ html, body, #root {
     justify-content: flex-end;
   }
 }
+/* Branch Selector & Sort Box */
+.branch-select {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+.branch-select option {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.sort-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-line);
+}
+.sort-box select {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+.sort-box select option {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+/* Hero Image Box */
+.sv-hero-image-box {
+  position: relative;
+  z-index: 2;
+  width: 240px;
+  height: 190px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 138, 0, 0.35);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+.sv-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Sale Badge & Old Price */
+.sv-promo-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+}
+.price-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.old-price {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+/* Right Panel (Quick Categories & Special Offer Card) */
+.sv-right-panel {
+  width: 275px;
+  padding: 24px 18px;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-line);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.right-widget {
+  background: var(--bg-card);
+  border: 1px solid var(--border-line);
+  border-radius: 18px;
+  padding: 16px;
+}
+.right-widget h4 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  color: var(--text-primary) !important;
+}
+.quick-cat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.quick-cat-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border-line);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.quick-cat-grid button:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.promo-offer-card {
+  background: linear-gradient(145deg, rgba(255, 122, 0, 0.18), rgba(15, 20, 30, 0.9));
+  border: 1px solid rgba(255, 122, 0, 0.35);
+  border-radius: 20px;
+  padding: 18px;
+  text-align: center;
+}
+.sv-store.light .promo-offer-card {
+  background: linear-gradient(145deg, #FFF7ED, #FFEDD5);
+}
+.promo-tag-pill {
+  display: inline-block;
+  background: var(--orange);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 99px;
+  margin-bottom: 10px;
+}
+.promo-offer-card h4 {
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--text-primary) !important;
+}
+.promo-offer-card p {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+.promo-mini-img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.promo-offer-card button {
+  width: 100%;
+  padding: 10px;
+  border-radius: 11px;
+  border: none;
+  background: var(--orange);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* KHR Total & QR Box */
+.khr-line {
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+}
+.qr-verify-box {
+  margin: 16px auto;
+  padding: 14px;
+  width: fit-content;
+  background: #FFFFFF;
+  color: #0F172A;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 1180px) {
+  .sv-right-panel {
+    display: none;
+  }
+}

@@ -1,28 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ShoppingCart, Search, MapPin, Globe, LayoutGrid,
-  Coffee, Apple, Zap, Package, Plus, Minus, X,
-  CheckCircle, Truck, Store, Sparkles, Phone, Cookie
+  ShoppingCart, Search, MapPin, LayoutGrid, Coffee, Apple,
+  Zap, Package, Plus, Minus, X, CheckCircle, Truck, Store,
+  Sparkles, Phone, Cookie, Tag, ArrowUpDown, QrCode
 } from 'lucide-react';
-import { setCookie, getCookie, deleteCookie } from '../assets/utils/cookieHelper';import './Customer.css';
+import { setCookie, getCookie, deleteCookie } from "../assets/utils/cookieHelper";import './Customer.css';
 import khFlag from '../assets/kh-flag.png';
 import enFlag from '../assets/en-flag.png';
+import heroImg from '../assets/hero.png'; // ប្រើរូបភាព hero.png ដែលអ្នកមានស្រាប់ក្នុង assets
 
 function Customer() {
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [language, setLanguage] = useState('en');
+  const [selectedBranch, setSelectedBranch] = useState('Phnom Penh - Main Store');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'low-high' | 'high-low'
 
-  // ទាញយកទិន្នន័យកន្ត្រកទំនិញពី Cookie ពេលបើកទំព័រដំបូង
+  // អត្រាប្តូរប្រាក់ (1 USD = 4,100 KHR)
+  const EXCHANGE_RATE = 4100;
+
   const [cart, setCart] = useState(() => {
     const savedCart = getCookie('sv_mart_cart');
     return Array.isArray(savedCart) ? savedCart : [];
   });
 
-  // ពិនិត្យមើលថាតើអតិថិជនធ្លាប់ចុច Accept/Decline Cookie ហើយឬនៅ
   const [cookieConsent, setCookieConsent] = useState(() => {
-    return getCookie('sv_mart_cookie_consent'); // 'accepted' | 'declined' | null
+    return getCookie('sv_mart_cookie_consent');
   });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -35,7 +39,7 @@ function Customer() {
   const [deliveryAddress, setDeliveryAddress] = useState(() => getCookie('sv_mart_address') || '');
   const [orderSuccess, setOrderSuccess] = useState(null);
 
-  // Track Order States (បំពេញលេខកុម្មង់ចុងក្រោយពី Cookie ដោយស្វ័យប្រវត្តិ)
+  // Track Order States
   const [orderNumberInput, setOrderNumberInput] = useState(() => getCookie('sv_mart_last_order') || '');
   const [phoneInput, setPhoneInput] = useState(() => getCookie('sv_mart_phone') || '');
   const [trackResult, setTrackResult] = useState('');
@@ -44,16 +48,22 @@ function Customer() {
     en: {
       searchPlaceholder: "Search products, brands, or categories...",
       trackOrder: "Track Order",
-      location: "Phnom Penh",
-      heroBadge: "No Account Needed • Instant Guest Checkout",
+      heroBadge: "No Login Required • Fast Guest Checkout",
       heroTitle: "Good Food, Better Life.",
       heroDesc: "Fresh groceries, snacks, and daily essentials delivered fast or ready for store pickup.",
-      exploreBtn: "Shop All Items",
+      exploreBtn: "Shop Promotion",
       feat1: "Fast Delivery",
-      feat2: "Pay at Mart or Online",
-      feat3: "Store Pickup Ready",
+      feat2: "Pay at Mart or ABA/KHQR",
+      feat3: "Store Pickup Available",
       categoriesTitle: "Categories",
+      quickCatTitle: "Quick Categories",
+      specialOfferTitle: "Special Offer",
+      specialOfferDesc: "Up to 30% OFF on selected snacks & drinks!",
+      specialOfferBtn: "View Deals",
       popularTitle: "Popular Products",
+      sortPopular: "Sort: Popular",
+      sortLowHigh: "Price: Low to High",
+      sortHighLow: "Price: High to Low",
       itemsCount: "items",
       inStock: "In Stock",
       addBtn: "Add",
@@ -61,7 +71,8 @@ function Customer() {
       emptyCart: "Your cart is empty. Pick something delicious!",
       subtotal: "Subtotal",
       deliveryFee: "Delivery Fee",
-      total: "Total",
+      totalUsd: "Total (USD)",
+      totalKhr: "Total (KHR)",
       fulfillmentLabel: "Fulfillment Method",
       pickup: "Store Pickup",
       delivery: "Home Delivery",
@@ -72,7 +83,7 @@ function Customer() {
       addressPlaceholder: "Delivery address in Phnom Penh",
       placeOrderBtn: "Place Guest Order",
       orderConfirmed: "Order Confirmed!",
-      orderNote: "Saved to your browser cookies so you can track it anytime.",
+      orderNote: "Show this code or QR at the counter for pickup, or track delivery anytime.",
       trackTitle: "Track Your Order",
       trackDesc: "Enter your Order Number and checkout phone number.",
       checkStatusBtn: "Check Order Status",
@@ -81,6 +92,7 @@ function Customer() {
       beverages: "Beverages",
       fresh: "Fresh & Frozen",
       instant: "Instant Food",
+      promoTag: "Promotions",
       cookieTitle: "We use cookies to save your cart & orders",
       cookieDesc: "Allow cookies so your shopping cart, delivery address, and recent order number stay saved without needing an account.",
       cookieDecline: "Decline",
@@ -89,16 +101,22 @@ function Customer() {
     kh: {
       searchPlaceholder: "ស្វែងរកទំនិញ ម៉ាកផលិតផល ឬប្រភេទទំនិញ...",
       trackOrder: "តាមដានការកុម្មង់",
-      location: "ភ្នំពេញ",
       heroBadge: "មិនបាច់បង្កើតគណនី • កុម្មង់បានភ្លាមៗ",
       heroTitle: "អាហារល្អ ជីវិតប្រសើរ។",
       heroDesc: "ទំនិញស្រស់ៗ ភេសជ្ជៈ និងរបស់ប្រើប្រាស់ប្រចាំថ្ងៃ ដឹកជញ្ជូនរហ័ស ឬមកយកផ្ទាល់នៅហាង។",
-      exploreBtn: "មើលទំនិញទាំងអស់",
+      exploreBtn: "ទិញទំនិញប្រូម៉ូសិន",
       feat1: "ដឹកជញ្ជូនរហ័សទាន់ចិត្ត",
       feat2: "បង់នៅហាង ឬតាម ABA/KHQR",
       feat3: "អាចមកយកនៅសាខាផ្ទាល់",
       categoriesTitle: "ប្រភេទទំនិញ",
+      quickCatTitle: "ប្រភេទទំនិញរហ័ស",
+      specialOfferTitle: "ប្រូម៉ូសិនពិសេស",
+      specialOfferDesc: "បញ្ចុះតម្លៃរហូតដល់ 30% លើអាហារសម្រន់ និងភេសជ្ជៈ!",
+      specialOfferBtn: "មើលការបញ្ចុះតម្លៃ",
       popularTitle: "ទំនិញពេញនិយម",
+      sortPopular: "តម្រៀប៖ ពេញនិយម",
+      sortLowHigh: "តម្លៃ៖ ទាប ទៅ ខ្ពស់",
+      sortHighLow: "តម្លៃ៖ ខ្ពស់ ទៅ ទាប",
       itemsCount: "មុខ",
       inStock: "មានក្នុងស្តុក",
       addBtn: "ដាក់កន្ត្រក",
@@ -106,7 +124,8 @@ function Customer() {
       emptyCart: "មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ សូមជ្រើសរើសទំនិញ!",
       subtotal: "សរុបតម្លៃទំនិញ",
       deliveryFee: "ថ្លៃដឹកជញ្ជូន",
-      total: "ទឹកប្រាក់សរុប",
+      totalUsd: "ទឹកប្រាក់សរុប (USD)",
+      totalKhr: "គិតជាប្រាក់រៀល (KHR)",
       fulfillmentLabel: "វិធីទទួលទំនិញ",
       pickup: "មកយកនៅហាង",
       delivery: "ដឹកជញ្ជូនដល់ទីតាំង",
@@ -117,7 +136,7 @@ function Customer() {
       addressPlaceholder: "អាសយដ្ឋានដឹកជញ្ជូននៅភ្នំពេញ",
       placeOrderBtn: "បញ្ជាក់ការកុម្មង់ទំនិញ",
       orderConfirmed: "ការកុម្មង់ទទួលបានជោគជ័យ!",
-      orderNote: "លេខកុម្មង់ត្រូវបានរក្សាទុកក្នុង Cookie ដើម្បីងាយស្រួលតាមដាន។",
+      orderNote: "បង្ហាញលេខកុម្មង់ ឬ QR Code នេះទៅកាន់បុគ្គលិកពេលមកយកទំនិញ។",
       trackTitle: "តាមដានស្ថានភាពការកុម្មង់",
       trackDesc: "បញ្ចូលលេខកុម្មង់ និងលេខទូរស័ព្ទដែលអ្នកបានប្រើពេលកុម្មង់។",
       checkStatusBtn: "ពិនិត្យស្ថានភាព",
@@ -126,6 +145,7 @@ function Customer() {
       beverages: "ភេសជ្ជៈ",
       fresh: "បន្លែ ផ្លែឈើ និងអាហារក្លាសេ",
       instant: "អាហាររហ័សទាន់ចិត្ត",
+      promoTag: "ទំនិញបញ្ចុះតម្លៃ",
       cookieTitle: "យើងប្រើប្រាស់ Cookie ដើម្បីរក្សាទុកកន្ត្រកទំនិញរបស់អ្នក",
       cookieDesc: "អនុញ្ញាតឱ្យប្រើ Cookie ដើម្បីរក្សាទុកទំនិញក្នុងកន្ត្រក អាសយដ្ឋាន និងលេខកុម្មង់របស់អ្នកដោយមិនចាំបាច់បង្កើតគណនី។",
       cookieDecline: "បដិសេធ",
@@ -136,18 +156,19 @@ function Customer() {
   const t = translations[language];
 
   const allProducts = [
-    { id: 1, name: "Lay's Classic Chips", category: 'Snacks', weight: '50g', price: 1.25, stock: 25, icon: '🥔' },
-    { id: 2, name: 'Coca-Cola Can', category: 'Beverages', weight: '330ml', price: 0.75, stock: 50, icon: '🥤' },
-    { id: 3, name: 'Nescafe 3in1 Pack', category: 'Beverages', weight: '20 x 10g', price: 3.20, stock: 15, icon: '☕' },
-    { id: 4, name: 'MAMA Instant Noodles', category: 'Instant Food', weight: 'Chicken 60g', price: 0.85, stock: 40, icon: '🍜' },
-    { id: 5, name: 'Fresh Milk Bottle', category: 'Fresh & Frozen', weight: '1L', price: 1.80, stock: 12, icon: '🥛' },
-    { id: 6, name: 'Pure Bottled Water', category: 'Beverages', weight: '500ml', price: 0.50, stock: 100, icon: '💧' },
-    { id: 7, name: 'Oreo Original Biscuits', category: 'Snacks', weight: '133g', price: 2.00, stock: 18, icon: '🍪' },
-    { id: 8, name: 'Gala Apples Pack', category: 'Fresh & Frozen', weight: '1kg', price: 3.50, stock: 8, icon: '🍎' },
+    { id: 1, name: "Lay's Classic Chips", category: 'Snacks', weight: '50g', price: 1.25, oldPrice: 1.50, isPromo: true, stock: 25, icon: '🥔' },
+    { id: 2, name: 'Coca-Cola Can', category: 'Beverages', weight: '330ml', price: 0.75, oldPrice: null, isPromo: false, stock: 50, icon: '🥤' },
+    { id: 3, name: 'Nescafe 3in1 Pack', category: 'Beverages', weight: '20 x 10g', price: 3.20, oldPrice: 3.80, isPromo: true, stock: 15, icon: '☕' },
+    { id: 4, name: 'MAMA Instant Noodles', category: 'Instant Food', weight: 'Chicken 60g', price: 0.85, oldPrice: null, isPromo: false, stock: 40, icon: '🍜' },
+    { id: 5, name: 'Fresh Milk Bottle', category: 'Fresh & Frozen', weight: '1L', price: 1.80, oldPrice: null, isPromo: false, stock: 12, icon: '🥛' },
+    { id: 6, name: 'Pure Bottled Water', category: 'Beverages', weight: '500ml', price: 0.50, oldPrice: null, isPromo: false, stock: 100, icon: '💧' },
+    { id: 7, name: 'Oreo Original Biscuits', category: 'Snacks', weight: '133g', price: 1.60, oldPrice: 2.00, isPromo: true, stock: 18, icon: '🍪' },
+    { id: 8, name: 'Gala Apples Pack', category: 'Fresh & Frozen', weight: '1kg', price: 3.50, oldPrice: null, isPromo: false, stock: 8, icon: '🍎' },
   ];
 
   const categories = [
     { name: 'All', label: t.all, icon: <LayoutGrid size={18} /> },
+    { name: 'Promotion', label: t.promoTag, icon: <Tag size={18} /> },
     { name: 'Snacks', label: t.snacks, icon: <Coffee size={18} /> },
     { name: 'Beverages', label: t.beverages, icon: <Coffee size={18} /> },
     { name: 'Fresh & Frozen', label: t.fresh, icon: <Apple size={18} /> },
@@ -158,7 +179,6 @@ function Customer() {
     document.body.classList.toggle('dark-mode', isDarkMode);
   }, [isDarkMode]);
 
-  // រក្សាទុក Cart ចូលក្នុង Cookie រាល់ពេលមានការបន្ថែម ឬដកទំនិញ (ប្រសិនបើអតិថិជនយល់ព្រម)
   useEffect(() => {
     if (cookieConsent === 'accepted') {
       setCookie('sv_mart_cart', cart, 7);
@@ -180,11 +200,23 @@ function Customer() {
     deleteCookie('sv_mart_last_order');
   };
 
-  const filteredProducts = allProducts.filter((item) => {
-    const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // ច្រោះ និងតម្រៀបទំនិញ
+  const filteredProducts = allProducts
+    .filter((item) => {
+      const matchesCategory =
+        selectedCategory === 'All'
+          ? true
+          : selectedCategory === 'Promotion'
+          ? item.isPromo
+          : item.category === selectedCategory;
+      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'low-high') return a.price - b.price;
+      if (sortBy === 'high-low') return b.price - a.price;
+      return 0;
+    });
 
   const addToCart = (product) => {
     setOrderSuccess(null);
@@ -211,13 +243,13 @@ function Customer() {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
   const deliveryFee = fulfillment === 'DELIVERY' && cart.length > 0 ? 1.50 : 0;
   const grandTotal = subtotal + deliveryFee;
+  const grandTotalKhr = Math.round((grandTotal * EXCHANGE_RATE) / 100) * 100; // បង្គត់ត្រឹម 100 រៀល
 
   const handlePlaceOrder = (e) => {
     e.preventDefault();
     if (cart.length === 0) return;
     const generatedCode = `#SV-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // រក្សាទុកព័ត៌មានអតិថិជន និងលេខកុម្មង់ចូល Cookie សម្រាប់លើកក្រោយ
     if (cookieConsent === 'accepted') {
       setCookie('sv_mart_last_order', generatedCode, 7);
       setCookie('sv_mart_phone', customerPhone, 30);
@@ -227,7 +259,7 @@ function Customer() {
 
     setOrderNumberInput(generatedCode);
     setPhoneInput(customerPhone);
-    setOrderSuccess(generatedCode);
+    setOrderSuccess({ code: generatedCode, type: fulfillment });
     setCart([]);
   };
 
@@ -235,8 +267,8 @@ function Customer() {
     e.preventDefault();
     setTrackResult(
       language === 'en'
-        ? `Order ${orderNumberInput.toUpperCase()} is currently PREPARING at Phnom Penh Main Branch.`
-        : `ការកុម្មង់ ${orderNumberInput.toUpperCase()} កំពុងត្រូវបានរៀបចំ (PREPARING) នៅសាខាភ្នំពេញ។`
+        ? `Order ${orderNumberInput.toUpperCase()} is currently PREPARING at ${selectedBranch}.`
+        : `ការកុម្មង់ ${orderNumberInput.toUpperCase()} កំពុងត្រូវបានរៀបចំ (PREPARING) នៅ ${selectedBranch}។`
     );
   };
 
@@ -283,9 +315,18 @@ function Customer() {
             <span>{language === 'en' ? 'ភាសាខ្មែរ' : 'English'}</span>
           </button>
 
+          {/* ជ្រើសរើសសាខា (Multi-branch selector) */}
           <div className="sv-location">
             <MapPin size={15} className="orange-text" />
-            <span>{t.location}</span>
+            <select
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              className="branch-select"
+            >
+              <option value="Phnom Penh - Main Store">Phnom Penh (HQ)</option>
+              <option value="Toul Kork Branch">Toul Kork Branch</option>
+              <option value="BKK1 Branch">BKK1 Branch</option>
+            </select>
           </div>
 
           <button
@@ -308,8 +349,9 @@ function Customer() {
         </div>
       </header>
 
-      {/* Main Body Layout */}
+      {/* Main 3-Column Store Layout */}
       <div className="sv-body">
+        {/* Left Sidebar */}
         <aside className="sv-sidebar">
           <div className="sv-sidebar-label">{t.categoriesTitle}</div>
           {categories.map((cat) => (
@@ -325,7 +367,9 @@ function Customer() {
           ))}
         </aside>
 
+        {/* Center Products & Hero */}
         <main className="sv-main">
+          {/* Hero Promotion Banner ជាមួយរូបភាព */}
           <section className="sv-hero">
             <div className="sv-hero-glow"></div>
             <div className="sv-hero-content">
@@ -337,14 +381,17 @@ function Customer() {
               <button
                 type="button"
                 className="sv-hero-cta"
-                onClick={() => setSelectedCategory('All')}
+                onClick={() => setSelectedCategory('Promotion')}
               >
                 {t.exploreBtn}
               </button>
             </div>
-            <div className="sv-hero-art">🍟🥤🍜🍎</div>
+            <div className="sv-hero-image-box">
+              <img src={heroImg} alt="SV Mart Promotion" className="sv-hero-img" />
+            </div>
           </section>
 
+          {/* Service Strip */}
           <section className="sv-features">
             <div className="sv-feat-card">
               <Truck size={19} className="orange-text" />
@@ -360,20 +407,37 @@ function Customer() {
             </div>
           </section>
 
+          {/* Product Grid Header + Sort Dropdown */}
           <div className="sv-grid-header">
-            <h3>{selectedCategory === 'All' ? t.popularTitle : categories.find(c => c.name === selectedCategory)?.label}</h3>
-            <span className="sv-count">{filteredProducts.length} {t.itemsCount}</span>
+            <div>
+              <h3>{selectedCategory === 'All' ? t.popularTitle : categories.find(c => c.name === selectedCategory)?.label}</h3>
+              <span className="sv-count">{filteredProducts.length} {t.itemsCount}</span>
+            </div>
+
+            <div className="sort-box">
+              <ArrowUpDown size={15} className="orange-text" />
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="popular">{t.sortPopular}</option>
+                <option value="low-high">{t.sortLowHigh}</option>
+                <option value="high-low">{t.sortHighLow}</option>
+              </select>
+            </div>
           </div>
 
+          {/* Product Grid */}
           <div className="sv-grid">
             {filteredProducts.map((product) => (
               <div className="sv-card" key={product.id}>
+                {product.isPromo && <div className="sv-promo-badge">SALE</div>}
                 <div className="sv-stock-pill">{t.inStock}: {product.stock}</div>
                 <div className="sv-card-emoji">{product.icon}</div>
                 <h4>{product.name}</h4>
                 <p className="sv-weight">{product.weight}</p>
                 <div className="sv-card-bottom">
-                  <span className="sv-price">${product.price.toFixed(2)}</span>
+                  <div className="price-stack">
+                    {product.oldPrice && <span className="old-price">${product.oldPrice.toFixed(2)}</span>}
+                    <span className="sv-price">${product.price.toFixed(2)}</span>
+                  </div>
                   <button
                     type="button"
                     className="sv-add-btn"
@@ -386,9 +450,32 @@ function Customer() {
             ))}
           </div>
         </main>
+
+        {/* Right Sidebar: Quick Categories & Special Offer Card (តាម Mockup) */}
+        <aside className="sv-right-panel">
+          <div className="right-widget">
+            <h4>{t.quickCatTitle}</h4>
+            <div className="quick-cat-grid">
+              <button type="button" onClick={() => setSelectedCategory('Snacks')}>🍿 <span>Snacks</span></button>
+              <button type="button" onClick={() => setSelectedCategory('Beverages')}>🥤 <span>Drinks</span></button>
+              <button type="button" onClick={() => setSelectedCategory('Instant Food')}>🍜 <span>Instant</span></button>
+              <button type="button" onClick={() => setSelectedCategory('Fresh & Frozen')}>🍎 <span>Fresh</span></button>
+            </div>
+          </div>
+
+          <div className="promo-offer-card">
+            <span className="promo-tag-pill">HOT DEAL</span>
+            <h4>{t.specialOfferTitle}</h4>
+            <p>{t.specialOfferDesc}</p>
+            <img src={heroImg} alt="Special Offer" className="promo-mini-img" />
+            <button type="button" onClick={() => setSelectedCategory('Promotion')}>
+              {t.specialOfferBtn}
+            </button>
+          </div>
+        </aside>
       </div>
 
-      {/* Slide-Over Cart & Guest Checkout Drawer */}
+      {/* Cart & Guest Checkout Drawer */}
       {isCartOpen && (
         <div className="sv-overlay" onClick={() => setIsCartOpen(false)}>
           <div className="sv-drawer" onClick={(e) => e.stopPropagation()}>
@@ -404,7 +491,13 @@ function Customer() {
                 <div className="sv-success-box">
                   <CheckCircle size={48} className="success-icon" />
                   <h4>{t.orderConfirmed}</h4>
-                  <div className="order-code">{orderSuccess}</div>
+                  <div className="order-code">{orderSuccess.code}</div>
+                  {orderSuccess.type === 'PICKUP' && (
+                    <div className="qr-verify-box">
+                      <QrCode size={72} />
+                      <span>Pickup Verification QR</span>
+                    </div>
+                  )}
                   <p>{t.orderNote}</p>
                 </div>
               ) : cart.length === 0 ? (
@@ -504,8 +597,12 @@ function Customer() {
                   <span>${deliveryFee.toFixed(2)}</span>
                 </div>
                 <div className="sum-line total">
-                  <span>{t.total}</span>
+                  <span>{t.totalUsd}</span>
                   <strong>${grandTotal.toFixed(2)}</strong>
+                </div>
+                <div className="sum-line khr-line">
+                  <span>{t.totalKhr}</span>
+                  <span>≈ {grandTotalKhr.toLocaleString()} ៛</span>
                 </div>
                 <button type="submit" form="guest-checkout-form" className="sv-primary-btn">
                   {t.placeOrderBtn}
@@ -553,7 +650,7 @@ function Customer() {
         </div>
       )}
 
-      {/* Modern Floating Cookie Consent Banner */}
+      {/* Floating Cookie Consent Banner */}
       {!cookieConsent && (
         <div className="sv-cookie-bar">
           <div className="sv-cookie-left">

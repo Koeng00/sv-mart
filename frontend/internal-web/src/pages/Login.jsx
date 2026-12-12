@@ -61,7 +61,7 @@ function Login() {
     setTimeout(() => {
       setIsLoading(false);
       if (username === 'admin' && password === '123456') {
-        navigate('/customer');
+        navigate('/admin');
       } else {
         setErrorMsg(t.error);
       }
@@ -94,7 +94,7 @@ function Login() {
           onClick={() => setIsDarkMode(!isDarkMode)}
           title="Switch Theme"
         >
-          {isDarkMode ? '☀️' : '🌙'}
+          {isDarkMode ? 'light' : 'night'}
         </button>
       </div>
 
