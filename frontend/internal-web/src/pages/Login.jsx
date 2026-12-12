@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, User, ArrowRight, Store } from 'lucide-react';
+import {
+  setStaffSession, getStaffSession,
+  saveUserPreferences, getUserPreferences
+} from '../utils/cookieHelper';
 import './Login.css';
 import loginBg from '../assets/login-bg.jpg';
 import khFlag from '../assets/kh-flag.png';
@@ -8,11 +12,14 @@ import enFlag from '../assets/en-flag.png';
 
 function Login() {
   const navigate = useNavigate();
+  const savedPrefs = getUserPreferences();
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(true); // លំនាំដើមពណ៌ខ្មៅទំនើប
-  const [language, setLanguage] = useState('en');
+  const [isDarkMode, setIsDarkMode] = useState(savedPrefs.darkMode);
+  const [language, setLanguage] = useState(savedPrefs.lang);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -20,28 +27,30 @@ function Login() {
     en: {
       brandSub: "POS & Mart Management System",
       title: "Sign in to Workspace",
-      subtitle: "Enter your staff credentials to continue",
+      subtitle: "Use admin / 123456 or cashier / 123456",
       username: "Username or Staff ID",
-      usernamePlaceholder: "e.g. admin or CSH-01",
+      usernamePlaceholder: "e.g. admin or cashier",
       password: "Password",
       passwordPlaceholder: "Enter your password",
       loginBtn: "Sign In",
       forgotPass: "Forgot password?",
-      rememberMe: "Remember me",
+      rememberMe: "Keep me signed in (Cookie)",
+      guestStoreLink: "Open Public Customer Store →",
       footerNote: "Authorized SV Mart personnel only",
       error: "Incorrect username or password. Please try again."
     },
     kh: {
       brandSub: "ប្រព័ន្ធគ្រប់គ្រងការលក់ និងស្តុកទំនិញ",
       title: "ចូលទៅកាន់ប្រព័ន្ធការងារ",
-      subtitle: "សូមបញ្ចូលគណនីបុគ្គលិករបស់អ្នក ដើម្បីបន្ត",
+      subtitle: "ប្រើ admin / 123456 ឬ cashier / 123456",
       username: "ឈ្មោះគណនី ឬលេខសម្គាល់បុគ្គលិក",
-      usernamePlaceholder: "ឧទាហរណ៍៖ admin ឬ CSH-01",
+      usernamePlaceholder: "ឧទាហរណ៍៖ admin ឬ cashier",
       password: "ពាក្យសម្ងាត់",
       passwordPlaceholder: "បញ្ចូលពាក្យសម្ងាត់របស់អ្នក",
       loginBtn: "ចូលប្រើប្រាស់",
       forgotPass: "ភ្លេចពាក្យសម្ងាត់?",
-      rememberMe: "ចងចាំការចូលប្រើ",
+      rememberMe: "រក្សាការចូលប្រើប្រាស់ (Cookie)",
+      guestStoreLink: "បើកមើលហាងអនឡាញ Customer →",
       footerNote: "សម្រាប់តែបុគ្គលិក SV Mart ដែលមានសិទ្ធិប៉ុណ្ណោះ",
       error: "ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ សូមព្យាយាមម្តងទៀត!"
     }
@@ -50,8 +59,17 @@ function Login() {
   const t = translations[language];
 
   useEffect(() => {
+    const activeStaff = getStaffSession();
+    if (activeStaff) {
+      if (activeStaff.role === 'ADMIN') navigate('/admin');
+      if (activeStaff.role === 'CASHIER') navigate('/pos');
+    }
+  }, [navigate]);
+
+  useEffect(() => {
     document.body.classList.toggle('dark-mode', isDarkMode);
-  }, [isDarkMode]);
+    saveUserPreferences({ darkMode: isDarkMode, lang: language });
+  }, [isDarkMode, language]);
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -61,23 +79,31 @@ function Login() {
     setTimeout(() => {
       setIsLoading(false);
       if (username === 'admin' && password === '123456') {
+        setStaffSession(
+          { username: 'admin', name: 'Central Admin', role: 'ADMIN', branch: 'Phnom Penh (HQ)' },
+          rememberMe
+        );
         navigate('/admin');
+      } else if (username === 'cashier' && password === '123456') {
+        setStaffSession(
+          { username: 'cashier', name: 'Sokha Lim', role: 'CASHIER', branch: 'Phnom Penh (HQ)' },
+          rememberMe
+        );
+        navigate('/pos');
       } else {
         setErrorMsg(t.error);
       }
-    }, 700);
+    }, 600);
   };
 
   return (
     <div className={`login-page ${isDarkMode ? 'dark' : 'light'}`} data-lang={language}>
-      {/* រូបភាពផ្ទៃខាងក្រោយព្រាលៗ (Blurred Background) */}
       <div className="bg-layer">
         <img src={loginBg} alt="SV Mart Background" className="bg-photo" />
         <div className="bg-tint"></div>
         <div className="orange-glow"></div>
       </div>
 
-      {/* ប៊ូតុងប្តូរភាសា និងពណ៌នៅជ្រុងខាងស្តាំលើ */}
       <div className="floating-controls">
         <button
           type="button"
@@ -94,11 +120,10 @@ function Login() {
           onClick={() => setIsDarkMode(!isDarkMode)}
           title="Switch Theme"
         >
-          {isDarkMode ? 'light' : 'night'}
+          {isDarkMode ? '☀️' : '🌙'}
         </button>
       </div>
 
-      {/* ប្រអប់ Login នៅកណ្តាល */}
       <div className="glass-box">
         <div className="brand-header">
           <div className="brand-badge">
@@ -157,7 +182,11 @@ function Login() {
           </div>
 
           <label className="remember-check">
-            <input type="checkbox" />
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
             <span>{t.rememberMe}</span>
           </label>
 
@@ -172,6 +201,16 @@ function Login() {
             )}
           </button>
         </form>
+
+        <div className="guest-jump-wrap">
+          <button
+            type="button"
+            className="guest-jump-btn"
+            onClick={() => navigate('/customer')}
+          >
+            {t.guestStoreLink}
+          </button>
+        </div>
 
         <div className="box-footer">{t.footerNote}</div>
       </div>

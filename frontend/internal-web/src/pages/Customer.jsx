@@ -2,73 +2,79 @@ import React, { useState, useEffect } from 'react';
 import {
   ShoppingCart, Search, MapPin, LayoutGrid, Coffee, Apple,
   Zap, Package, Plus, Minus, X, CheckCircle, Truck, Store,
-  Sparkles, Phone, Cookie, Tag, ArrowUpDown, QrCode
+  Sparkles, Phone, Cookie, Tag, ArrowUpDown, QrCode, AlertCircle
 } from 'lucide-react';
-import { setCookie, getCookie, deleteCookie } from "../assets/utils/cookieHelper";import './Customer.css';
+import {
+  setCookie, getCookie, deleteCookie,
+  saveUserPreferences, getUserPreferences
+} from '../utils/cookieHelper';
+import { getProducts, getOrders, saveOrders } from '../utils/storeService';
+import './Customer.css';
 import khFlag from '../assets/kh-flag.png';
 import enFlag from '../assets/en-flag.png';
-import heroImg from '../assets/hero.png'; // ប្រើរូបភាព hero.png ដែលអ្នកមានស្រាប់ក្នុង assets
+import heroImg from '../assets/hero.png';
 
 function Customer() {
-  const [isDarkMode, setIsDarkMode] = useState(true);
-  const [language, setLanguage] = useState('en');
-  const [selectedBranch, setSelectedBranch] = useState('Phnom Penh - Main Store');
+  const savedPrefs = getUserPreferences();
+  const [isDarkMode, setIsDarkMode] = useState(savedPrefs.darkMode);
+  const [language, setLanguage] = useState(savedPrefs.lang);
+  const [selectedBranch, setSelectedBranch] = useState(() => getCookie('sv_mart_branch') || 'Phnom Penh - Main Store');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'low-high' | 'high-low'
+  const [sortBy, setSortBy] = useState('popular');
+  const [deliveryZone, setDeliveryZone] = useState('INNER_PP');
 
-  // អត្រាប្តូរប្រាក់ (1 USD = 4,100 KHR)
   const EXCHANGE_RATE = 4100;
+
+  const [products, setProducts] = useState(() => getProducts().filter((p) => p.isActive));
 
   const [cart, setCart] = useState(() => {
     const savedCart = getCookie('sv_mart_cart');
     return Array.isArray(savedCart) ? savedCart : [];
   });
 
-  const [cookieConsent, setCookieConsent] = useState(() => {
-    return getCookie('sv_mart_cookie_consent');
-  });
-
+  const [cookieConsent, setCookieConsent] = useState(() => getCookie('sv_mart_cookie_consent'));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
 
-  // Checkout States
   const [fulfillment, setFulfillment] = useState('DELIVERY');
   const [paymentMethod, setPaymentMethod] = useState('PAY_AT_MART');
   const [customerPhone, setCustomerPhone] = useState(() => getCookie('sv_mart_phone') || '');
   const [deliveryAddress, setDeliveryAddress] = useState(() => getCookie('sv_mart_address') || '');
   const [orderSuccess, setOrderSuccess] = useState(null);
 
-  // Track Order States
   const [orderNumberInput, setOrderNumberInput] = useState(() => getCookie('sv_mart_last_order') || '');
   const [phoneInput, setPhoneInput] = useState(() => getCookie('sv_mart_phone') || '');
-  const [trackResult, setTrackResult] = useState('');
+  const [trackedOrder, setTrackedOrder] = useState(null);
+  const [trackError, setTrackError] = useState('');
 
   const translations = {
     en: {
-      searchPlaceholder: "Search products, brands, or categories...",
+      searchPlaceholder: "Search products, brands, or SKU...",
       trackOrder: "Track Order",
-      heroBadge: "No Login Required • Fast Guest Checkout",
+      heroBadge: "No Account Needed • Instant Guest Checkout",
       heroTitle: "Good Food, Better Life.",
       heroDesc: "Fresh groceries, snacks, and daily essentials delivered fast or ready for store pickup.",
       exploreBtn: "Shop Promotion",
-      feat1: "Fast Delivery",
+      feat1: "Zone-Based Fast Delivery",
       feat2: "Pay at Mart or ABA/KHQR",
-      feat3: "Store Pickup Available",
+      feat3: "Store Pickup with QR",
       categoriesTitle: "Categories",
       quickCatTitle: "Quick Categories",
       specialOfferTitle: "Special Offer",
-      specialOfferDesc: "Up to 30% OFF on selected snacks & drinks!",
+      specialOfferDesc: "Up to 30% OFF & Wholesale discounts when buying in bulk!",
       specialOfferBtn: "View Deals",
-      popularTitle: "Popular Products",
+      popularTitle: "Fresh & Popular Products",
       sortPopular: "Sort: Popular",
       sortLowHigh: "Price: Low to High",
       sortHighLow: "Price: High to Low",
       itemsCount: "items",
       inStock: "In Stock",
+      outOfStock: "Out of Stock",
       addBtn: "Add",
       yourCart: "Shopping Cart",
       emptyCart: "Your cart is empty. Pick something delicious!",
+      wholesaleApplied: "Wholesale Price Applied!",
       subtotal: "Subtotal",
       deliveryFee: "Delivery Fee",
       totalUsd: "Total (USD)",
@@ -76,17 +82,20 @@ function Customer() {
       fulfillmentLabel: "Fulfillment Method",
       pickup: "Store Pickup",
       delivery: "Home Delivery",
+      zoneLabel: "Delivery Zone",
       paymentLabel: "Payment Method",
       payAtMart: "Pay at Mart / COD",
       onlinePay: "ABA / KHQR Online",
+      khqrHint: "Scan KHQR with ABA, ACLEDA, or Wing App to pay",
       phonePlaceholder: "Phone number (e.g. 012 345 678)",
-      addressPlaceholder: "Delivery address in Phnom Penh",
-      placeOrderBtn: "Place Guest Order",
-      orderConfirmed: "Order Confirmed!",
-      orderNote: "Show this code or QR at the counter for pickup, or track delivery anytime.",
-      trackTitle: "Track Your Order",
+      addressPlaceholder: "House #, Street, Sangkat, Khan...",
+      placeOrderBtn: "Confirm Guest Order",
+      orderConfirmed: "Order Submitted!",
+      orderNote: "Status: PENDING confirmation. Use Track Order to check or cancel before staff confirms.",
+      trackTitle: "Track & Manage Order",
       trackDesc: "Enter your Order Number and checkout phone number.",
-      checkStatusBtn: "Check Order Status",
+      checkStatusBtn: "Find My Order",
+      cancelOrderBtn: "Cancel Order (Before Confirmation)",
       all: "All Products",
       snacks: "Food & Snacks",
       beverages: "Beverages",
@@ -94,34 +103,36 @@ function Customer() {
       instant: "Instant Food",
       promoTag: "Promotions",
       cookieTitle: "We use cookies to save your cart & orders",
-      cookieDesc: "Allow cookies so your shopping cart, delivery address, and recent order number stay saved without needing an account.",
+      cookieDesc: "Allow cookies so your shopping cart, address, and recent order number stay saved without needing an account.",
       cookieDecline: "Decline",
       cookieAccept: "Accept Cookies"
     },
     kh: {
-      searchPlaceholder: "ស្វែងរកទំនិញ ម៉ាកផលិតផល ឬប្រភេទទំនិញ...",
+      searchPlaceholder: "ស្វែងរកឈ្មោះទំនិញ ឬលេខកូដ SKU...",
       trackOrder: "តាមដានការកុម្មង់",
       heroBadge: "មិនបាច់បង្កើតគណនី • កុម្មង់បានភ្លាមៗ",
       heroTitle: "អាហារល្អ ជីវិតប្រសើរ។",
       heroDesc: "ទំនិញស្រស់ៗ ភេសជ្ជៈ និងរបស់ប្រើប្រាស់ប្រចាំថ្ងៃ ដឹកជញ្ជូនរហ័ស ឬមកយកផ្ទាល់នៅហាង។",
       exploreBtn: "ទិញទំនិញប្រូម៉ូសិន",
-      feat1: "ដឹកជញ្ជូនរហ័សទាន់ចិត្ត",
+      feat1: "ដឹកជញ្ជូនតាមតំបន់រហ័ស",
       feat2: "បង់នៅហាង ឬតាម ABA/KHQR",
-      feat3: "អាចមកយកនៅសាខាផ្ទាល់",
+      feat3: "មកយកនៅហាងដោយស្កេន QR",
       categoriesTitle: "ប្រភេទទំនិញ",
       quickCatTitle: "ប្រភេទទំនិញរហ័ស",
       specialOfferTitle: "ប្រូម៉ូសិនពិសេស",
-      specialOfferDesc: "បញ្ចុះតម្លៃរហូតដល់ 30% លើអាហារសម្រន់ និងភេសជ្ជៈ!",
+      specialOfferDesc: "បញ្ចុះតម្លៃរហូតដល់ 30% និងទទួលបានតម្លៃបោះដុំពេលទិញច្រើន!",
       specialOfferBtn: "មើលការបញ្ចុះតម្លៃ",
       popularTitle: "ទំនិញពេញនិយម",
       sortPopular: "តម្រៀប៖ ពេញនិយម",
       sortLowHigh: "តម្លៃ៖ ទាប ទៅ ខ្ពស់",
       sortHighLow: "តម្លៃ៖ ខ្ពស់ ទៅ ទាប",
       itemsCount: "មុខ",
-      inStock: "មានក្នុងស្តុក",
+      inStock: "ស្តុក",
+      outOfStock: "អស់ស្តុក",
       addBtn: "ដាក់កន្ត្រក",
       yourCart: "កន្ត្រកទំនិញរបស់អ្នក",
       emptyCart: "មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ សូមជ្រើសរើសទំនិញ!",
+      wholesaleApplied: "ទទួលបានតម្លៃបោះដុំ!",
       subtotal: "សរុបតម្លៃទំនិញ",
       deliveryFee: "ថ្លៃដឹកជញ្ជូន",
       totalUsd: "ទឹកប្រាក់សរុប (USD)",
@@ -129,17 +140,20 @@ function Customer() {
       fulfillmentLabel: "វិធីទទួលទំនិញ",
       pickup: "មកយកនៅហាង",
       delivery: "ដឹកជញ្ជូនដល់ទីតាំង",
+      zoneLabel: "ជ្រើសរើសតំបន់ដឹកជញ្ជូន",
       paymentLabel: "វិធីទូទាត់ប្រាក់",
       payAtMart: "បង់ប្រាក់ពេលទទួលទំនិញ",
       onlinePay: "បង់តាម ABA / KHQR",
+      khqrHint: "ស្កេន KHQR តាម ABA, ACLEDA ឬ Wing ដើម្បីទូទាត់ប្រាក់",
       phonePlaceholder: "លេខទូរស័ព្ទទំនាក់ទំនង (ឧ. 012 345 678)",
-      addressPlaceholder: "អាសយដ្ឋានដឹកជញ្ជូននៅភ្នំពេញ",
+      addressPlaceholder: "ផ្ទះលេខ ផ្លូវ សង្កាត់ ខណ្ឌ...",
       placeOrderBtn: "បញ្ជាក់ការកុម្មង់ទំនិញ",
-      orderConfirmed: "ការកុម្មង់ទទួលបានជោគជ័យ!",
-      orderNote: "បង្ហាញលេខកុម្មង់ ឬ QR Code នេះទៅកាន់បុគ្គលិកពេលមកយកទំនិញ។",
-      trackTitle: "តាមដានស្ថានភាពការកុម្មង់",
+      orderConfirmed: "បានបញ្ជូនការកុម្មង់ជោគជ័យ!",
+      orderNote: "ស្ថានភាព៖ កំពុងរង់ចាំបុគ្គលិកបញ្ជាក់។ អ្នកអាចតាមដាន ឬបោះបង់បានក្នុង Track Order។",
+      trackTitle: "តាមដាន និងគ្រប់គ្រងការកុម្មង់",
       trackDesc: "បញ្ចូលលេខកុម្មង់ និងលេខទូរស័ព្ទដែលអ្នកបានប្រើពេលកុម្មង់។",
-      checkStatusBtn: "ពិនិត្យស្ថានភាព",
+      checkStatusBtn: "ស្វែងរកការកុម្មង់",
+      cancelOrderBtn: "បោះបង់ការកុម្មង់ (Cancel Order)",
       all: "ទំនិញទាំងអស់",
       snacks: "អាហារសម្រន់",
       beverages: "ភេសជ្ជៈ",
@@ -155,17 +169,6 @@ function Customer() {
 
   const t = translations[language];
 
-  const allProducts = [
-    { id: 1, name: "Lay's Classic Chips", category: 'Snacks', weight: '50g', price: 1.25, oldPrice: 1.50, isPromo: true, stock: 25, icon: '🥔' },
-    { id: 2, name: 'Coca-Cola Can', category: 'Beverages', weight: '330ml', price: 0.75, oldPrice: null, isPromo: false, stock: 50, icon: '🥤' },
-    { id: 3, name: 'Nescafe 3in1 Pack', category: 'Beverages', weight: '20 x 10g', price: 3.20, oldPrice: 3.80, isPromo: true, stock: 15, icon: '☕' },
-    { id: 4, name: 'MAMA Instant Noodles', category: 'Instant Food', weight: 'Chicken 60g', price: 0.85, oldPrice: null, isPromo: false, stock: 40, icon: '🍜' },
-    { id: 5, name: 'Fresh Milk Bottle', category: 'Fresh & Frozen', weight: '1L', price: 1.80, oldPrice: null, isPromo: false, stock: 12, icon: '🥛' },
-    { id: 6, name: 'Pure Bottled Water', category: 'Beverages', weight: '500ml', price: 0.50, oldPrice: null, isPromo: false, stock: 100, icon: '💧' },
-    { id: 7, name: 'Oreo Original Biscuits', category: 'Snacks', weight: '133g', price: 1.60, oldPrice: 2.00, isPromo: true, stock: 18, icon: '🍪' },
-    { id: 8, name: 'Gala Apples Pack', category: 'Fresh & Frozen', weight: '1kg', price: 3.50, oldPrice: null, isPromo: false, stock: 8, icon: '🍎' },
-  ];
-
   const categories = [
     { name: 'All', label: t.all, icon: <LayoutGrid size={18} /> },
     { name: 'Promotion', label: t.promoTag, icon: <Tag size={18} /> },
@@ -177,7 +180,26 @@ function Customer() {
 
   useEffect(() => {
     document.body.classList.toggle('dark-mode', isDarkMode);
-  }, [isDarkMode]);
+    saveUserPreferences({ darkMode: isDarkMode, lang: language });
+  }, [isDarkMode, language]);
+
+  useEffect(() => {
+    if (cookieConsent === 'accepted') {
+      setCookie('sv_mart_branch', selectedBranch, 30);
+    }
+  }, [selectedBranch, cookieConsent]);
+
+  useEffect(() => {
+    const refreshProducts = () => {
+      setProducts(getProducts().filter((p) => p.isActive));
+    };
+    window.addEventListener('sv_mart_data_updated', refreshProducts);
+    window.addEventListener('storage', refreshProducts);
+    return () => {
+      window.removeEventListener('sv_mart_data_updated', refreshProducts);
+      window.removeEventListener('storage', refreshProducts);
+    };
+  }, []);
 
   useEffect(() => {
     if (cookieConsent === 'accepted') {
@@ -189,6 +211,7 @@ function Customer() {
     setCookieConsent('accepted');
     setCookie('sv_mart_cookie_consent', 'accepted', 30);
     setCookie('sv_mart_cart', cart, 7);
+    setCookie('sv_mart_branch', selectedBranch, 30);
   };
 
   const handleDeclineCookies = () => {
@@ -200,8 +223,7 @@ function Customer() {
     deleteCookie('sv_mart_last_order');
   };
 
-  // ច្រោះ និងតម្រៀបទំនិញ
-  const filteredProducts = allProducts
+  const filteredProducts = products
     .filter((item) => {
       const matchesCategory =
         selectedCategory === 'All'
@@ -209,20 +231,24 @@ function Customer() {
           : selectedCategory === 'Promotion'
           ? item.isPromo
           : item.category === selectedCategory;
-      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch =
+        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.sku.includes(searchQuery);
       return matchesCategory && matchesSearch;
     })
     .sort((a, b) => {
-      if (sortBy === 'low-high') return a.price - b.price;
-      if (sortBy === 'high-low') return b.price - a.price;
+      if (sortBy === 'low-high') return a.retail - b.retail;
+      if (sortBy === 'high-low') return b.retail - a.retail;
       return 0;
     });
 
   const addToCart = (product) => {
+    if (product.stock <= 0) return;
     setOrderSuccess(null);
     setCart((prev) => {
       const existing = prev.find((item) => item.id === product.id);
       if (existing) {
+        if (existing.qty >= product.stock) return prev;
         return prev.map((item) =>
           item.id === product.id ? { ...item, qty: item.qty + 1 } : item
         );
@@ -234,21 +260,53 @@ function Customer() {
   const updateQty = (id, delta) => {
     setCart((prev) =>
       prev
-        .map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item))
+        .map((item) => {
+          if (item.id === id) {
+            const nextQty = Math.min(item.stock, item.qty + delta);
+            return { ...item, qty: nextQty };
+          }
+          return item;
+        })
         .filter((item) => item.qty > 0)
     );
   };
 
+  const getEffectiveUnitPrice = (item) => {
+    if (item.wholesale && item.wholesaleMinQty && item.qty >= item.wholesaleMinQty) {
+      return item.wholesale;
+    }
+    return item.retail;
+  };
+
   const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const deliveryFee = fulfillment === 'DELIVERY' && cart.length > 0 ? 1.50 : 0;
+  const subtotal = cart.reduce((sum, item) => sum + getEffectiveUnitPrice(item) * item.qty, 0);
+  const deliveryFee =
+    fulfillment === 'DELIVERY' && cart.length > 0
+      ? deliveryZone === 'INNER_PP'
+        ? 1.50
+        : 2.50
+      : 0;
   const grandTotal = subtotal + deliveryFee;
-  const grandTotalKhr = Math.round((grandTotal * EXCHANGE_RATE) / 100) * 100; // បង្គត់ត្រឹម 100 រៀល
+  const grandTotalKhr = Math.round((grandTotal * EXCHANGE_RATE) / 100) * 100;
 
   const handlePlaceOrder = (e) => {
     e.preventDefault();
     if (cart.length === 0) return;
     const generatedCode = `#SV-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const newOrder = {
+      id: generatedCode,
+      phone: customerPhone,
+      address: fulfillment === 'DELIVERY' ? deliveryAddress : selectedBranch,
+      type: fulfillment,
+      payment: paymentMethod,
+      total: grandTotal,
+      status: 'PENDING',
+      cartItems: cart.map((c) => ({ id: c.id, name: c.name, qty: c.qty }))
+    };
+
+    const existingOrders = getOrders();
+    saveOrders([newOrder, ...existingOrders]);
 
     if (cookieConsent === 'accepted') {
       setCookie('sv_mart_last_order', generatedCode, 7);
@@ -259,24 +317,45 @@ function Customer() {
 
     setOrderNumberInput(generatedCode);
     setPhoneInput(customerPhone);
-    setOrderSuccess({ code: generatedCode, type: fulfillment });
+    setOrderSuccess({ code: generatedCode, type: fulfillment, total: grandTotal, khr: grandTotalKhr });
     setCart([]);
   };
 
   const handleTrackSubmit = (e) => {
     e.preventDefault();
-    setTrackResult(
-      language === 'en'
-        ? `Order ${orderNumberInput.toUpperCase()} is currently PREPARING at ${selectedBranch}.`
-        : `ការកុម្មង់ ${orderNumberInput.toUpperCase()} កំពុងត្រូវបានរៀបចំ (PREPARING) នៅ ${selectedBranch}។`
+    setTrackError('');
+    const allOrders = getOrders();
+    const found = allOrders.find(
+      (o) =>
+        o.id.toLowerCase() === orderNumberInput.trim().toLowerCase() &&
+        o.phone.replace(/\s+/g, '') === phoneInput.replace(/\s+/g, '')
     );
+
+    if (found) {
+      setTrackedOrder(found);
+    } else {
+      setTrackedOrder(null);
+      setTrackError(
+        language === 'en'
+          ? 'Order not found. Please check your Order Number and Phone Number.'
+          : 'រកមិនឃើញការកុម្មង់ទេ សូមពិនិត្យលេខកុម្មង់ និងលេខទូរស័ព្ទម្តងទៀត។'
+      );
+    }
+  };
+
+  const handleCancelOrder = (orderId) => {
+    const allOrders = getOrders();
+    const updated = allOrders.map((o) =>
+      o.id === orderId ? { ...o, status: 'CANCELLED' } : o
+    );
+    saveOrders(updated);
+    setTrackedOrder({ ...trackedOrder, status: 'CANCELLED' });
   };
 
   return (
     <div className={`sv-store ${isDarkMode ? 'dark' : 'light'}`} data-lang={language}>
       <div className="ambient-glow"></div>
 
-      {/* Top Navigation Bar */}
       <header className="sv-navbar">
         <div className="sv-brand">
           <div className="sv-brand-icon"><Store size={20} /></div>
@@ -298,7 +377,8 @@ function Customer() {
             type="button"
             className="sv-pill-btn"
             onClick={() => {
-              setTrackResult('');
+              setTrackedOrder(null);
+              setTrackError('');
               setIsTrackModalOpen(true);
             }}
           >
@@ -315,7 +395,6 @@ function Customer() {
             <span>{language === 'en' ? 'ភាសាខ្មែរ' : 'English'}</span>
           </button>
 
-          {/* ជ្រើសរើសសាខា (Multi-branch selector) */}
           <div className="sv-location">
             <MapPin size={15} className="orange-text" />
             <select
@@ -333,7 +412,6 @@ function Customer() {
             type="button"
             className="sv-circle-btn"
             onClick={() => setIsDarkMode(!isDarkMode)}
-            title="Switch Theme"
           >
             {isDarkMode ? '☀️' : '🌙'}
           </button>
@@ -349,9 +427,7 @@ function Customer() {
         </div>
       </header>
 
-      {/* Main 3-Column Store Layout */}
       <div className="sv-body">
-        {/* Left Sidebar */}
         <aside className="sv-sidebar">
           <div className="sv-sidebar-label">{t.categoriesTitle}</div>
           {categories.map((cat) => (
@@ -367,9 +443,7 @@ function Customer() {
           ))}
         </aside>
 
-        {/* Center Products & Hero */}
         <main className="sv-main">
-          {/* Hero Promotion Banner ជាមួយរូបភាព */}
           <section className="sv-hero">
             <div className="sv-hero-glow"></div>
             <div className="sv-hero-content">
@@ -391,23 +465,12 @@ function Customer() {
             </div>
           </section>
 
-          {/* Service Strip */}
           <section className="sv-features">
-            <div className="sv-feat-card">
-              <Truck size={19} className="orange-text" />
-              <span>{t.feat1}</span>
-            </div>
-            <div className="sv-feat-card">
-              <CheckCircle size={19} className="orange-text" />
-              <span>{t.feat2}</span>
-            </div>
-            <div className="sv-feat-card">
-              <Store size={19} className="orange-text" />
-              <span>{t.feat3}</span>
-            </div>
+            <div className="sv-feat-card"><Truck size={19} className="orange-text" /><span>{t.feat1}</span></div>
+            <div className="sv-feat-card"><CheckCircle size={19} className="orange-text" /><span>{t.feat2}</span></div>
+            <div className="sv-feat-card"><Store size={19} className="orange-text" /><span>{t.feat3}</span></div>
           </section>
 
-          {/* Product Grid Header + Sort Dropdown */}
           <div className="sv-grid-header">
             <div>
               <h3>{selectedCategory === 'All' ? t.popularTitle : categories.find(c => c.name === selectedCategory)?.label}</h3>
@@ -424,23 +487,32 @@ function Customer() {
             </div>
           </div>
 
-          {/* Product Grid */}
           <div className="sv-grid">
             {filteredProducts.map((product) => (
               <div className="sv-card" key={product.id}>
                 {product.isPromo && <div className="sv-promo-badge">SALE</div>}
-                <div className="sv-stock-pill">{t.inStock}: {product.stock}</div>
-                <div className="sv-card-emoji">{product.icon}</div>
+                <div className={`sv-stock-pill ${product.stock === 0 ? 'empty' : ''}`}>
+                  {product.stock > 0 ? `${t.inStock}: ${product.stock}` : t.outOfStock}
+                </div>
+
+                <div className="sv-prod-photo-wrap">
+                  <img src={product.image} alt={product.name} className="sv-prod-photo" />
+                </div>
+
                 <h4>{product.name}</h4>
-                <p className="sv-weight">{product.weight}</p>
+                <p className="sv-weight">
+                  {product.weight} • Buy {product.wholesaleMinQty}+ for ${product.wholesale.toFixed(2)}
+                </p>
+
                 <div className="sv-card-bottom">
                   <div className="price-stack">
                     {product.oldPrice && <span className="old-price">${product.oldPrice.toFixed(2)}</span>}
-                    <span className="sv-price">${product.price.toFixed(2)}</span>
+                    <span className="sv-price">${product.retail.toFixed(2)}</span>
                   </div>
                   <button
                     type="button"
                     className="sv-add-btn"
+                    disabled={product.stock === 0}
                     onClick={() => addToCart(product)}
                   >
                     <Plus size={15} /> {t.addBtn}
@@ -451,7 +523,6 @@ function Customer() {
           </div>
         </main>
 
-        {/* Right Sidebar: Quick Categories & Special Offer Card (តាម Mockup) */}
         <aside className="sv-right-panel">
           <div className="right-widget">
             <h4>{t.quickCatTitle}</h4>
@@ -464,7 +535,7 @@ function Customer() {
           </div>
 
           <div className="promo-offer-card">
-            <span className="promo-tag-pill">HOT DEAL</span>
+            <span className="promo-tag-pill">WHOLESALE & PROMO</span>
             <h4>{t.specialOfferTitle}</h4>
             <p>{t.specialOfferDesc}</p>
             <img src={heroImg} alt="Special Offer" className="promo-mini-img" />
@@ -475,7 +546,6 @@ function Customer() {
         </aside>
       </div>
 
-      {/* Cart & Guest Checkout Drawer */}
       {isCartOpen && (
         <div className="sv-overlay" onClick={() => setIsCartOpen(false)}>
           <div className="sv-drawer" onClick={(e) => e.stopPropagation()}>
@@ -505,20 +575,25 @@ function Customer() {
               ) : (
                 <>
                   <div className="sv-cart-list">
-                    {cart.map((item) => (
-                      <div className="sv-cart-row" key={item.id}>
-                        <span className="sv-row-emoji">{item.icon}</span>
-                        <div className="sv-row-info">
-                          <h5>{item.name}</h5>
-                          <span>${(item.price * item.qty).toFixed(2)}</span>
+                    {cart.map((item) => {
+                      const unitPrice = getEffectiveUnitPrice(item);
+                      const isWholesale = unitPrice < item.retail;
+                      return (
+                        <div className="sv-cart-row" key={item.id}>
+                          <img src={item.image} alt={item.name} className="sv-cart-thumb" />
+                          <div className="sv-row-info">
+                            <h5>{item.name}</h5>
+                            <span>${(unitPrice * item.qty).toFixed(2)}</span>
+                            {isWholesale && <small className="ws-tag">{t.wholesaleApplied}</small>}
+                          </div>
+                          <div className="sv-qty-box">
+                            <button type="button" onClick={() => updateQty(item.id, -1)}><Minus size={14} /></button>
+                            <span>{item.qty}</span>
+                            <button type="button" onClick={() => updateQty(item.id, 1)}><Plus size={14} /></button>
+                          </div>
                         </div>
-                        <div className="sv-qty-box">
-                          <button type="button" onClick={() => updateQty(item.id, -1)}><Minus size={14} /></button>
-                          <span>{item.qty}</span>
-                          <button type="button" onClick={() => updateQty(item.id, 1)}><Plus size={14} /></button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <form id="guest-checkout-form" onSubmit={handlePlaceOrder} className="sv-checkout-fields">
@@ -540,6 +615,28 @@ function Customer() {
                       </button>
                     </div>
 
+                    {fulfillment === 'DELIVERY' && (
+                      <>
+                        <label className="field-title">{t.zoneLabel}</label>
+                        <div className="toggle-pair">
+                          <button
+                            type="button"
+                            className={deliveryZone === 'INNER_PP' ? 'selected' : ''}
+                            onClick={() => setDeliveryZone('INNER_PP')}
+                          >
+                            Inner PP ($1.50)
+                          </button>
+                          <button
+                            type="button"
+                            className={deliveryZone === 'OUTER_PP' ? 'selected' : ''}
+                            onClick={() => setDeliveryZone('OUTER_PP')}
+                          >
+                            Outer PP ($2.50)
+                          </button>
+                        </div>
+                      </>
+                    )}
+
                     <label className="field-title">{t.paymentLabel}</label>
                     <div className="toggle-pair">
                       <button
@@ -557,6 +654,15 @@ function Customer() {
                         {t.onlinePay}
                       </button>
                     </div>
+
+                    {paymentMethod === 'ONLINE' && (
+                      <div className="khqr-box">
+                        <div className="khqr-header">KHQR • SV MART</div>
+                        <QrCode size={84} />
+                        <strong>${grandTotal.toFixed(2)} / {grandTotalKhr.toLocaleString()} ៛</strong>
+                        <small>{t.khqrHint}</small>
+                      </div>
+                    )}
 
                     <div className="checkout-input-wrap">
                       <Phone size={16} className="c-icon" />
@@ -588,22 +694,10 @@ function Customer() {
 
             {cart.length > 0 && !orderSuccess && (
               <div className="sv-drawer-foot">
-                <div className="sum-line">
-                  <span>{t.subtotal}</span>
-                  <span>${subtotal.toFixed(2)}</span>
-                </div>
-                <div className="sum-line">
-                  <span>{t.deliveryFee}</span>
-                  <span>${deliveryFee.toFixed(2)}</span>
-                </div>
-                <div className="sum-line total">
-                  <span>{t.totalUsd}</span>
-                  <strong>${grandTotal.toFixed(2)}</strong>
-                </div>
-                <div className="sum-line khr-line">
-                  <span>{t.totalKhr}</span>
-                  <span>≈ {grandTotalKhr.toLocaleString()} ៛</span>
-                </div>
+                <div className="sum-line"><span>{t.subtotal}</span><span>${subtotal.toFixed(2)}</span></div>
+                <div className="sum-line"><span>{t.deliveryFee}</span><span>${deliveryFee.toFixed(2)}</span></div>
+                <div className="sum-line total"><span>{t.totalUsd}</span><strong>${grandTotal.toFixed(2)}</strong></div>
+                <div className="sum-line khr-line"><span>{t.totalKhr}</span><span>≈ {grandTotalKhr.toLocaleString()} ៛</span></div>
                 <button type="submit" form="guest-checkout-form" className="sv-primary-btn">
                   {t.placeOrderBtn}
                 </button>
@@ -613,7 +707,6 @@ function Customer() {
         </div>
       )}
 
-      {/* Track Order Modal */}
       {isTrackModalOpen && (
         <div className="sv-overlay center" onClick={() => setIsTrackModalOpen(false)}>
           <div className="sv-modal" onClick={(e) => e.stopPropagation()}>
@@ -641,34 +734,45 @@ function Customer() {
                 className="sv-modal-input"
                 required
               />
-              <button type="submit" className="sv-primary-btn">
-                {t.checkStatusBtn}
-              </button>
+              <button type="submit" className="sv-primary-btn">{t.checkStatusBtn}</button>
             </form>
-            {trackResult && <div className="track-status-card">{trackResult}</div>}
+
+            {trackError && (
+              <div className="track-err-card"><AlertCircle size={16} /> {trackError}</div>
+            )}
+
+            {trackedOrder && (
+              <div className="track-status-card">
+                <div><strong>Order:</strong> {trackedOrder.id}</div>
+                <div><strong>Status:</strong> {trackedOrder.status}</div>
+                <div><strong>Total:</strong> ${trackedOrder.total.toFixed(2)}</div>
+                {trackedOrder.status === 'PENDING' && (
+                  <button
+                    type="button"
+                    className="cancel-order-btn"
+                    onClick={() => handleCancelOrder(trackedOrder.id)}
+                  >
+                    {t.cancelOrderBtn}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Floating Cookie Consent Banner */}
       {!cookieConsent && (
         <div className="sv-cookie-bar">
           <div className="sv-cookie-left">
-            <div className="sv-cookie-icon">
-              <Cookie size={22} />
-            </div>
+            <div className="sv-cookie-icon"><Cookie size={22} /></div>
             <div className="sv-cookie-text">
               <h4>{t.cookieTitle}</h4>
               <p>{t.cookieDesc}</p>
             </div>
           </div>
           <div className="sv-cookie-actions">
-            <button type="button" className="cookie-btn-outline" onClick={handleDeclineCookies}>
-              {t.cookieDecline}
-            </button>
-            <button type="button" className="cookie-btn-solid" onClick={handleAcceptCookies}>
-              {t.cookieAccept}
-            </button>
+            <button type="button" className="cookie-btn-outline" onClick={handleDeclineCookies}>{t.cookieDecline}</button>
+            <button type="button" className="cookie-btn-solid" onClick={handleAcceptCookies}>{t.cookieAccept}</button>
           </div>
         </div>
       )}
