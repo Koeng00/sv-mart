@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -24,26 +23,14 @@ public class Role extends BaseAuditableEntity {
     @Column(name = "public_id", nullable = false, unique = true, updatable = false)
     private UUID publicId;
 
-    @Column(length = 80, nullable = false, unique = true)
-    private String username;
+    @Column(nullable = false, unique = true, length = 50)
+    private String code;
 
-    @Column(length = 255, unique = true)
-    private String email;
+    @Column(nullable = false, length = 100)
+    private String name;
 
-    @Column(name = "password_hash", length = 255, nullable = false)
-    private String passwordHash;
-
-    @Column(length = 30)
-    private String phone;
-
-    @Column(name = "is_active",  nullable = false)
-    private boolean active = true;
-
-    @Column(name = "token_version", nullable = false)
-    private int tokenVersion = 1;
-
-    @Column(name = "last_login_at")
-    private Instant lastLoginAt;
+    @Column(columnDefinition = "TEXT")
+    private String description;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -54,7 +41,7 @@ public class Role extends BaseAuditableEntity {
     private Set<Permission> permissions = new HashSet<>();
 
     @PrePersist
-    void assignedPublicId(){
+    void assignPublicId() {
         if (publicId == null) publicId = UUID.randomUUID();
     }
 }
