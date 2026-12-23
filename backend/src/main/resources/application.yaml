@@ -47,6 +47,6 @@ app:
   bootstrap:
     admin-username: ${APP_BOOTSTRAP_ADMIN_USERNAME:admin}
     admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:ChangeMe123!}
-  storage:
-    provider: ${STORAGE_PROVIDER:LOCAL}
-    local-path: ${STORAGE_LOCAL_PATH:../data/uploads}
+  tax-rate: ${APP_TAX_RATE:0.00}
+  order:
+    reserve-minutes: ${APP_ORDER_RESERVE_MINUTES:120}
