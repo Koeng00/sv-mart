@@ -37,7 +37,7 @@ public class JwtService {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(publicId.toString())
-                .claim("uId", userId)
+                .claim("uid", userId)
                 .claim("uname", username)
                 .claim("ver", tokenVersion)
                 .claim("roles", roles)
