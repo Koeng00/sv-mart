@@ -1,153 +1,140 @@
 import React, { useState, useEffect } from 'react';
+import confetti from 'canvas-confetti';
 import {
-  ShoppingCart, Search, MapPin, LayoutGrid, Coffee, Apple,
-  Zap, Package, Plus, Minus, X, CheckCircle, Truck, Store,
-  Sparkles, Phone, Cookie, Tag, ArrowUpDown, QrCode
+  ShoppingCart, Search, MapPin, Plus, Minus, X, CheckCircle,
+  Store, Sparkles, Phone, Mail, User, Cookie, QrCode,
+  Star, SlidersHorizontal, ArrowLeft, Package
 } from 'lucide-react';
-import { setCookie, getCookie, deleteCookie } from "../assets/utils/cookieHelper";import './Customer.css';
+import { setCookie, getCookie, deleteCookie } from '../assets/utils/cookieHelper';
+import './Customer.css';
 import khFlag from '../assets/kh-flag.png';
 import enFlag from '../assets/en-flag.png';
-import heroImg from '../assets/hero.png'; // ប្រើរូបភាព hero.png ដែលអ្នកមានស្រាប់ក្នុង assets
+import heroImg from '../assets/hero.png';
+
+const TAX_RATE = 0.10; // 10% tax_amount
+const EXCHANGE_RATE = 4100;
 
 function Customer() {
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
   const [language, setLanguage] = useState('en');
-  const [selectedBranch, setSelectedBranch] = useState('Phnom Penh - Main Store');
+  const [selectedBranch, setSelectedBranch] = useState('Phnom Penh (HQ)');
+
+  // Filters & Sorting
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'low-high' | 'high-low'
+  const [sortBy, setSortBy] = useState('popular');
+  const [onlyPromo, setOnlyPromo] = useState(false);
 
-  // អត្រាប្តូរប្រាក់ (1 USD = 4,100 KHR)
-  const EXCHANGE_RATE = 4100;
-
+  // Cart & Cookies
   const [cart, setCart] = useState(() => {
     const savedCart = getCookie('sv_mart_cart');
     return Array.isArray(savedCart) ? savedCart : [];
   });
-
-  const [cookieConsent, setCookieConsent] = useState(() => {
-    return getCookie('sv_mart_cookie_consent');
-  });
-
+  const [cookieConsent, setCookieConsent] = useState(() => getCookie('sv_mart_cookie_consent'));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
 
-  // Checkout States
-  const [fulfillment, setFulfillment] = useState('DELIVERY');
-  const [paymentMethod, setPaymentMethod] = useState('PAY_AT_MART');
+  // PICKUP_ORDERS Checkout States
+  const [customerName, setCustomerName] = useState(() => getCookie('sv_mart_name') || '');
   const [customerPhone, setCustomerPhone] = useState(() => getCookie('sv_mart_phone') || '');
-  const [deliveryAddress, setDeliveryAddress] = useState(() => getCookie('sv_mart_address') || '');
+  const [customerEmail, setCustomerEmail] = useState(() => getCookie('sv_mart_email') || '');
+  const [fulfillmentType, setFulfillmentType] = useState('PICKUP'); // PICKUP | DELIVERY
+  const [paymentStatus, setPaymentStatus] = useState('UNPAID'); // UNPAID | PAID
   const [orderSuccess, setOrderSuccess] = useState(null);
 
   // Track Order States
-  const [orderNumberInput, setOrderNumberInput] = useState(() => getCookie('sv_mart_last_order') || '');
+  const [orderNumberInput, setOrderNumberInput] = useState(
+    () => getCookie('sv_mart_last_order') || ''
+  );
   const [phoneInput, setPhoneInput] = useState(() => getCookie('sv_mart_phone') || '');
   const [trackResult, setTrackResult] = useState('');
 
   const translations = {
     en: {
-      searchPlaceholder: "Search products, brands, or categories...",
-      trackOrder: "Track Order",
-      heroBadge: "No Login Required • Fast Guest Checkout",
-      heroTitle: "Good Food, Better Life.",
-      heroDesc: "Fresh groceries, snacks, and daily essentials delivered fast or ready for store pickup.",
-      exploreBtn: "Shop Promotion",
-      feat1: "Fast Delivery",
-      feat2: "Pay at Mart or ABA/KHQR",
-      feat3: "Store Pickup Available",
-      categoriesTitle: "Categories",
-      quickCatTitle: "Quick Categories",
-      specialOfferTitle: "Special Offer",
-      specialOfferDesc: "Up to 30% OFF on selected snacks & drinks!",
-      specialOfferBtn: "View Deals",
-      popularTitle: "Popular Products",
-      sortPopular: "Sort: Popular",
+      topBanner: "SV Mart Fresh & Fast • Reserve online and pick up with a PIN or get fast delivery!",
+      searchPlaceholder: "Search products, categories, or brands...",
+      allProducts: "All Products",
+      allCategories: "All Categories",
+      offers: "Offers / Sale",
+      sortBy: "Sort by",
+      sortPopular: "Popular",
       sortLowHigh: "Price: Low to High",
       sortHighLow: "Price: High to Low",
-      itemsCount: "items",
-      inStock: "In Stock",
-      addBtn: "Add",
-      yourCart: "Shopping Cart",
-      emptyCart: "Your cart is empty. Pick something delicious!",
+      heroTitle: "Get fresh deals & fast pickup at SV Mart",
+      heroDesc: "Browse groceries, drinks, snacks, and daily essentials. Reserve online and pick up at your nearest branch with a secure PIN.",
+      heroBtn: "Shop Offers →",
+      trackOrder: "Track Order",
+      outOfStock: "Out of Stock",
+      inStock: "Stock",
+      yourCart: "Your Order Cart",
+      emptyCart: "Your cart is empty. Tap + on any product to add!",
       subtotal: "Subtotal",
-      deliveryFee: "Delivery Fee",
-      totalUsd: "Total (USD)",
-      totalKhr: "Total (KHR)",
-      fulfillmentLabel: "Fulfillment Method",
-      pickup: "Store Pickup",
-      delivery: "Home Delivery",
-      paymentLabel: "Payment Method",
-      payAtMart: "Pay at Mart / COD",
-      onlinePay: "ABA / KHQR Online",
-      phonePlaceholder: "Phone number (e.g. 012 345 678)",
-      addressPlaceholder: "Delivery address in Phnom Penh",
-      placeOrderBtn: "Place Guest Order",
+      taxLabel: "Tax (10%)",
+      totalUsd: "Total Amount (USD)",
+      totalKhr: "Approx. KHR",
+      fulfillmentLabel: "Fulfillment Type (fulfillment_type)",
+      pickup: "PICKUP",
+      delivery: "DELIVERY",
+      paymentLabel: "Payment Status (payment_status)",
+      payAtMart: "UNPAID (Pay at Mart)",
+      paidOnline: "PAID (ABA / KHQR)",
+      namePlaceholder: "Full Name (customer_name)",
+      phonePlaceholder: "Phone Number (e.g. 012 345 678)",
+      emailPlaceholder: "Email Address (customer_email, optional)",
+      placeOrderBtn: "Place Order",
       orderConfirmed: "Order Confirmed!",
-      orderNote: "Show this code or QR at the counter for pickup, or track delivery anytime.",
+      pinLabel: "Pickup PIN",
+      reservedUntilLabel: "Reserved Until",
+      orderNote: "Show this Order Code, PIN, or QR at SV Mart counter.",
       trackTitle: "Track Your Order",
-      trackDesc: "Enter your Order Number and checkout phone number.",
+      trackDesc: "Enter your Order Code and phone number.",
       checkStatusBtn: "Check Order Status",
-      all: "All Products",
-      snacks: "Food & Snacks",
-      beverages: "Beverages",
-      fresh: "Fresh & Frozen",
-      instant: "Instant Food",
-      promoTag: "Promotions",
       cookieTitle: "We use cookies to save your cart & orders",
-      cookieDesc: "Allow cookies so your shopping cart, delivery address, and recent order number stay saved without needing an account.",
+      cookieDesc: "Keep your cart items, contact info, and recent order code saved automatically.",
       cookieDecline: "Decline",
       cookieAccept: "Accept Cookies"
     },
     kh: {
-      searchPlaceholder: "ស្វែងរកទំនិញ ម៉ាកផលិតផល ឬប្រភេទទំនិញ...",
-      trackOrder: "តាមដានការកុម្មង់",
-      heroBadge: "មិនបាច់បង្កើតគណនី • កុម្មង់បានភ្លាមៗ",
-      heroTitle: "អាហារល្អ ជីវិតប្រសើរ។",
-      heroDesc: "ទំនិញស្រស់ៗ ភេសជ្ជៈ និងរបស់ប្រើប្រាស់ប្រចាំថ្ងៃ ដឹកជញ្ជូនរហ័ស ឬមកយកផ្ទាល់នៅហាង។",
-      exploreBtn: "ទិញទំនិញប្រូម៉ូសិន",
-      feat1: "ដឹកជញ្ជូនរហ័សទាន់ចិត្ត",
-      feat2: "បង់នៅហាង ឬតាម ABA/KHQR",
-      feat3: "អាចមកយកនៅសាខាផ្ទាល់",
-      categoriesTitle: "ប្រភេទទំនិញ",
-      quickCatTitle: "ប្រភេទទំនិញរហ័ស",
-      specialOfferTitle: "ប្រូម៉ូសិនពិសេស",
-      specialOfferDesc: "បញ្ចុះតម្លៃរហូតដល់ 30% លើអាហារសម្រន់ និងភេសជ្ជៈ!",
-      specialOfferBtn: "មើលការបញ្ចុះតម្លៃ",
-      popularTitle: "ទំនិញពេញនិយម",
-      sortPopular: "តម្រៀប៖ ពេញនិយម",
+      topBanner: "SV Mart ទំនិញស្រស់ៗ និងរហ័ស • កក់ទុកអនឡាញ មកយកដោយប្រើ PIN ឬដឹកជញ្ជូន!",
+      searchPlaceholder: "ស្វែងរកឈ្មោះទំនិញ ប្រភេទ ឬម៉ាកផលិតផល...",
+      allProducts: "ទំនិញទាំងអស់",
+      allCategories: "ប្រភេទទាំងអស់",
+      offers: "ប្រូម៉ូសិន / បញ្ចុះតម្លៃ",
+      sortBy: "តម្រៀបតាម",
+      sortPopular: "ពេញនិយម",
       sortLowHigh: "តម្លៃ៖ ទាប ទៅ ខ្ពស់",
       sortHighLow: "តម្លៃ៖ ខ្ពស់ ទៅ ទាប",
-      itemsCount: "មុខ",
-      inStock: "មានក្នុងស្តុក",
-      addBtn: "ដាក់កន្ត្រក",
+      heroTitle: "ទទួលបានប្រូម៉ូសិនពិសេស និងមកយកទំនិញរហ័សនៅ SV Mart",
+      heroDesc: "ជ្រើសរើសទំនិញស្រស់ៗ ភេសជ្ជៈ នំចំណី និងសម្ភារៈប្រចាំថ្ងៃ។ កក់ទុកអនឡាញ និងមកយកនៅសាខា SV Mart ដោយប្រើលេខកូដ PIN។",
+      heroBtn: "មើលប្រូម៉ូសិន →",
+      trackOrder: "តាមដានការកុម្មង់",
+      outOfStock: "អស់ស្តុក",
+      inStock: "ស្តុក",
       yourCart: "កន្ត្រកទំនិញរបស់អ្នក",
-      emptyCart: "មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ សូមជ្រើសរើសទំនិញ!",
-      subtotal: "សរុបតម្លៃទំនិញ",
-      deliveryFee: "ថ្លៃដឹកជញ្ជូន",
+      emptyCart: "មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ សូមចុចប៊ូតុង + លើទំនិញ!",
+      subtotal: "សរុបតម្លៃទំនិញ (Subtotal)",
+      taxLabel: "ពន្ធ (Tax 10%)",
       totalUsd: "ទឹកប្រាក់សរុប (USD)",
       totalKhr: "គិតជាប្រាក់រៀល (KHR)",
-      fulfillmentLabel: "វិធីទទួលទំនិញ",
-      pickup: "មកយកនៅហាង",
-      delivery: "ដឹកជញ្ជូនដល់ទីតាំង",
-      paymentLabel: "វិធីទូទាត់ប្រាក់",
-      payAtMart: "បង់ប្រាក់ពេលទទួលទំនិញ",
-      onlinePay: "បង់តាម ABA / KHQR",
+      fulfillmentLabel: "វិធីទទួលទំនិញ (fulfillment_type)",
+      pickup: "PICKUP (មកយក)",
+      delivery: "DELIVERY (ដឹកជញ្ជូន)",
+      paymentLabel: "ស្ថានភាពទូទាត់ (payment_status)",
+      payAtMart: "UNPAID (បង់នៅហាង)",
+      paidOnline: "PAID (ABA / KHQR)",
+      namePlaceholder: "ឈ្មោះពេញ (customer_name)",
       phonePlaceholder: "លេខទូរស័ព្ទទំនាក់ទំនង (ឧ. 012 345 678)",
-      addressPlaceholder: "អាសយដ្ឋានដឹកជញ្ជូននៅភ្នំពេញ",
+      emailPlaceholder: "អ៊ីមែល (customer_email - មិនបង្ខំ)",
       placeOrderBtn: "បញ្ជាក់ការកុម្មង់ទំនិញ",
       orderConfirmed: "ការកុម្មង់ទទួលបានជោគជ័យ!",
-      orderNote: "បង្ហាញលេខកុម្មង់ ឬ QR Code នេះទៅកាន់បុគ្គលិកពេលមកយកទំនិញ។",
+      pinLabel: "លេខកូដ PIN មកយក",
+      reservedUntilLabel: "កក់ទុកដល់ម៉ោង",
+      orderNote: "បង្ហាញលេខកូដកុម្មង់ លេខ PIN ឬ QR Code នេះទៅកាន់បុគ្គលិក។",
       trackTitle: "តាមដានស្ថានភាពការកុម្មង់",
       trackDesc: "បញ្ចូលលេខកុម្មង់ និងលេខទូរស័ព្ទដែលអ្នកបានប្រើពេលកុម្មង់។",
       checkStatusBtn: "ពិនិត្យស្ថានភាព",
-      all: "ទំនិញទាំងអស់",
-      snacks: "អាហារសម្រន់",
-      beverages: "ភេសជ្ជៈ",
-      fresh: "បន្លែ ផ្លែឈើ និងអាហារក្លាសេ",
-      instant: "អាហាររហ័សទាន់ចិត្ត",
-      promoTag: "ទំនិញបញ្ចុះតម្លៃ",
       cookieTitle: "យើងប្រើប្រាស់ Cookie ដើម្បីរក្សាទុកកន្ត្រកទំនិញរបស់អ្នក",
-      cookieDesc: "អនុញ្ញាតឱ្យប្រើ Cookie ដើម្បីរក្សាទុកទំនិញក្នុងកន្ត្រក អាសយដ្ឋាន និងលេខកុម្មង់របស់អ្នកដោយមិនចាំបាច់បង្កើតគណនី។",
+      cookieDesc: "រក្សាទុកទំនិញក្នុងកន្ត្រក ព័ត៌មានទំនាក់ទំនង និងលេខកុម្មង់របស់អ្នកដោយស្វ័យប្រវត្តិ។",
       cookieDecline: "បដិសេធ",
       cookieAccept: "យល់ព្រមប្រើ Cookie"
     }
@@ -156,24 +143,17 @@ function Customer() {
   const t = translations[language];
 
   const allProducts = [
-    { id: 1, name: "Lay's Classic Chips", category: 'Snacks', weight: '50g', price: 1.25, oldPrice: 1.50, isPromo: true, stock: 25, icon: '🥔' },
-    { id: 2, name: 'Coca-Cola Can', category: 'Beverages', weight: '330ml', price: 0.75, oldPrice: null, isPromo: false, stock: 50, icon: '🥤' },
-    { id: 3, name: 'Nescafe 3in1 Pack', category: 'Beverages', weight: '20 x 10g', price: 3.20, oldPrice: 3.80, isPromo: true, stock: 15, icon: '☕' },
-    { id: 4, name: 'MAMA Instant Noodles', category: 'Instant Food', weight: 'Chicken 60g', price: 0.85, oldPrice: null, isPromo: false, stock: 40, icon: '🍜' },
-    { id: 5, name: 'Fresh Milk Bottle', category: 'Fresh & Frozen', weight: '1L', price: 1.80, oldPrice: null, isPromo: false, stock: 12, icon: '🥛' },
-    { id: 6, name: 'Pure Bottled Water', category: 'Beverages', weight: '500ml', price: 0.50, oldPrice: null, isPromo: false, stock: 100, icon: '💧' },
-    { id: 7, name: 'Oreo Original Biscuits', category: 'Snacks', weight: '133g', price: 1.60, oldPrice: 2.00, isPromo: true, stock: 18, icon: '🍪' },
-    { id: 8, name: 'Gala Apples Pack', category: 'Fresh & Frozen', weight: '1kg', price: 3.50, oldPrice: null, isPromo: false, stock: 8, icon: '🍎' },
+    { id: 1, name: "Lay's Classic Chips", category: 'Snacks', weight: '50g', unit_price: 1.25, oldPrice: 1.50, isPromo: true, stock_qty: 25, icon: '🥔' },
+    { id: 2, name: 'Coca-Cola Can', category: 'Beverages', weight: '330ml', unit_price: 0.75, oldPrice: null, isPromo: false, stock_qty: 50, icon: '🥤' },
+    { id: 3, name: 'Nescafe 3in1 Pack', category: 'Beverages', weight: '20 x 10g', unit_price: 3.20, oldPrice: 3.80, isPromo: true, stock_qty: 15, icon: '☕' },
+    { id: 4, name: 'MAMA Instant Noodles', category: 'Instant Food', weight: 'Chicken 60g', unit_price: 0.85, oldPrice: null, isPromo: false, stock_qty: 40, icon: '🍜' },
+    { id: 5, name: 'Fresh Milk Bottle', category: 'Fresh & Frozen', weight: '1L', unit_price: 1.80, oldPrice: null, isPromo: false, stock_qty: 12, icon: '🥛' },
+    { id: 6, name: 'Pure Bottled Water', category: 'Beverages', weight: '500ml', unit_price: 0.50, oldPrice: null, isPromo: false, stock_qty: 100, icon: '💧' },
+    { id: 7, name: 'Oreo Original Biscuits', category: 'Snacks', weight: '133g', unit_price: 1.60, oldPrice: 2.00, isPromo: true, stock_qty: 18, icon: '🍪' },
+    { id: 8, name: 'Gala Apples Pack', category: 'Fresh & Frozen', weight: '1kg', unit_price: 3.50, oldPrice: null, isPromo: false, stock_qty: 8, icon: '🍎' }
   ];
 
-  const categories = [
-    { name: 'All', label: t.all, icon: <LayoutGrid size={18} /> },
-    { name: 'Promotion', label: t.promoTag, icon: <Tag size={18} /> },
-    { name: 'Snacks', label: t.snacks, icon: <Coffee size={18} /> },
-    { name: 'Beverages', label: t.beverages, icon: <Coffee size={18} /> },
-    { name: 'Fresh & Frozen', label: t.fresh, icon: <Apple size={18} /> },
-    { name: 'Instant Food', label: t.instant, icon: <Zap size={18} /> },
-  ];
+  const categoryOptions = ['Snacks', 'Beverages', 'Fresh & Frozen', 'Instant Food'];
 
   useEffect(() => {
     document.body.classList.toggle('dark-mode', isDarkMode);
@@ -195,371 +175,468 @@ function Customer() {
     setCookieConsent('declined');
     setCookie('sv_mart_cookie_consent', 'declined', 7);
     deleteCookie('sv_mart_cart');
+    deleteCookie('sv_mart_name');
     deleteCookie('sv_mart_phone');
-    deleteCookie('sv_mart_address');
+    deleteCookie('sv_mart_email');
     deleteCookie('sv_mart_last_order');
   };
 
-  // ច្រោះ និងតម្រៀបទំនិញ
   const filteredProducts = allProducts
     .filter((item) => {
       const matchesCategory =
-        selectedCategory === 'All'
-          ? true
-          : selectedCategory === 'Promotion'
-          ? item.isPromo
-          : item.category === selectedCategory;
-      const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
+        selectedCategory === 'All' || item.category === selectedCategory;
+      const matchesPromo = onlyPromo ? item.isPromo : true;
+      const matchesSearch =
+        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesPromo && matchesSearch;
     })
     .sort((a, b) => {
-      if (sortBy === 'low-high') return a.price - b.price;
-      if (sortBy === 'high-low') return b.price - a.price;
+      if (sortBy === 'low-high') return a.unit_price - b.unit_price;
+      if (sortBy === 'high-low') return b.unit_price - a.unit_price;
       return 0;
     });
 
   const addToCart = (product) => {
+    if (product.stock_qty <= 0) return;
     setOrderSuccess(null);
     setCart((prev) => {
       const existing = prev.find((item) => item.id === product.id);
       if (existing) {
+        if (existing.quantity >= product.stock_qty) return prev;
         return prev.map((item) =>
-          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
+          item.id === product.id
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+                line_total: Number(((item.quantity + 1) * item.unit_price).toFixed(2))
+              }
+            : item
         );
       }
-      return [...prev, { ...product, qty: 1 }];
+      return [
+        ...prev,
+        {
+          ...product,
+          quantity: 1,
+          line_total: Number(product.unit_price.toFixed(2))
+        }
+      ];
     });
   };
 
   const updateQty = (id, delta) => {
     setCart((prev) =>
       prev
-        .map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item))
-        .filter((item) => item.qty > 0)
+        .map((item) => {
+          if (item.id === id) {
+            const nextQty = Math.min(item.stock_qty, item.quantity + delta);
+            return {
+              ...item,
+              quantity: nextQty,
+              line_total: Number((nextQty * item.unit_price).toFixed(2))
+            };
+          }
+          return item;
+        })
+        .filter((item) => item.quantity > 0)
     );
   };
 
-  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const deliveryFee = fulfillment === 'DELIVERY' && cart.length > 0 ? 1.50 : 0;
-  const grandTotal = subtotal + deliveryFee;
-  const grandTotalKhr = Math.round((grandTotal * EXCHANGE_RATE) / 100) * 100; // បង្គត់ត្រឹម 100 រៀល
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = Number(cart.reduce((sum, item) => sum + item.line_total, 0).toFixed(2));
+  const taxAmount = Number((subtotal * TAX_RATE).toFixed(2));
+  const totalAmount = Number((subtotal + taxAmount).toFixed(2));
+  const totalAmountKhr = Math.round((totalAmount * EXCHANGE_RATE) / 100) * 100;
 
   const handlePlaceOrder = (e) => {
     e.preventDefault();
     if (cart.length === 0) return;
-    const generatedCode = `#SV-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const orderCode = `#SV-${Math.floor(10000 + Math.random() * 90000)}`;
+    const pickupPin = String(Math.floor(1000 + Math.random() * 9000));
+    const now = new Date();
+    const reservedUntil = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+
+    const pickupOrderPayload = {
+      order_code: orderCode,
+      pickup_pin: pickupPin,
+      customer_name: customerName.trim(),
+      customer_phone: customerPhone.trim(),
+      customer_email: customerEmail.trim(),
+      fulfillment_type: fulfillmentType,
+      status: 'PENDING',
+      payment_status: paymentStatus,
+      subtotal,
+      tax_amount: taxAmount,
+      total_amount: totalAmount,
+      reserved_until: reservedUntil.toLocaleString(),
+      branch: selectedBranch,
+      order_items: cart.map((item) => ({
+        product_id: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        line_total: item.line_total
+      }))
+    };
+
+    localStorage.setItem('sv_mart_last_pickup_order', JSON.stringify(pickupOrderPayload));
 
     if (cookieConsent === 'accepted') {
-      setCookie('sv_mart_last_order', generatedCode, 7);
+      setCookie('sv_mart_last_order', orderCode, 7);
+      setCookie('sv_mart_name', customerName, 30);
       setCookie('sv_mart_phone', customerPhone, 30);
-      if (deliveryAddress) setCookie('sv_mart_address', deliveryAddress, 30);
+      if (customerEmail) setCookie('sv_mart_email', customerEmail, 30);
       deleteCookie('sv_mart_cart');
     }
 
-    setOrderNumberInput(generatedCode);
+    setOrderNumberInput(orderCode);
     setPhoneInput(customerPhone);
-    setOrderSuccess({ code: generatedCode, type: fulfillment });
+    setOrderSuccess(pickupOrderPayload);
     setCart([]);
+
+    confetti({
+      particleCount: 75,
+      spread: 65,
+      origin: { y: 0.6 },
+      colors: ['#FF7A00', '#FFA200', '#FACC15', '#10B981', '#FFFFFF']
+    });
   };
 
   const handleTrackSubmit = (e) => {
     e.preventDefault();
     setTrackResult(
       language === 'en'
-        ? `Order ${orderNumberInput.toUpperCase()} is currently PREPARING at ${selectedBranch}.`
-        : `ការកុម្មង់ ${orderNumberInput.toUpperCase()} កំពុងត្រូវបានរៀបចំ (PREPARING) នៅ ${selectedBranch}។`
+        ? `Order ${orderNumberInput.toUpperCase()} is PENDING at ${selectedBranch}.`
+        : `ការកុម្មង់ ${orderNumberInput.toUpperCase()} កំពុងស្ថិតក្នុងស្ថានភាព PENDING នៅ ${selectedBranch}។`
     );
   };
 
   return (
-    <div className={`sv-store ${isDarkMode ? 'dark' : 'light'}`} data-lang={language}>
-      <div className="ambient-glow"></div>
+    <div className={`tm-store ${isDarkMode ? 'dark' : 'light'}`} data-lang={language}>
+      {/* Top Announcement Strip */}
+      <div className="tm-top-strip">{t.topBanner}</div>
 
-      {/* Top Navigation Bar */}
-      <header className="sv-navbar">
-        <div className="sv-brand">
-          <div className="sv-brand-icon"><Store size={20} /></div>
-          <h1>SV <span>MART</span></h1>
-        </div>
+      {/* Header */}
+      <header className="tm-header">
+        <div className="tm-header-inner">
+          <div className="tm-brand-row">
+            <div className="tm-brand-logo">
+              <div className="tm-logo-badge">
+                <Store size={20} />
+              </div>
+              <h1>SV <span>MART</span></h1>
+            </div>
 
-        <div className="sv-search">
-          <Search size={18} className="sv-search-icon" />
-          <input
-            type="text"
-            placeholder={t.searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-
-        <div className="sv-nav-actions">
-          <button
-            type="button"
-            className="sv-pill-btn"
-            onClick={() => {
-              setTrackResult('');
-              setIsTrackModalOpen(true);
-            }}
-          >
-            <Package size={16} />
-            <span>{t.trackOrder}</span>
-          </button>
-
-          <button
-            type="button"
-            className="sv-pill-btn"
-            onClick={() => setLanguage(language === 'en' ? 'kh' : 'en')}
-          >
-            <img src={language === 'en' ? khFlag : enFlag} alt="Flag" className="sv-flag" />
-            <span>{language === 'en' ? 'ភាសាខ្មែរ' : 'English'}</span>
-          </button>
-
-          {/* ជ្រើសរើសសាខា (Multi-branch selector) */}
-          <div className="sv-location">
-            <MapPin size={15} className="orange-text" />
-            <select
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className="branch-select"
-            >
-              <option value="Phnom Penh - Main Store">Phnom Penh (HQ)</option>
-              <option value="Toul Kork Branch">Toul Kork Branch</option>
-              <option value="BKK1 Branch">BKK1 Branch</option>
-            </select>
-          </div>
-
-          <button
-            type="button"
-            className="sv-circle-btn"
-            onClick={() => setIsDarkMode(!isDarkMode)}
-            title="Switch Theme"
-          >
-            {isDarkMode ? '☀️' : '🌙'}
-          </button>
-
-          <button
-            type="button"
-            className="sv-cart-btn"
-            onClick={() => setIsCartOpen(true)}
-          >
-            <ShoppingCart size={19} />
-            {totalItems > 0 && <span className="sv-badge">{totalItems}</span>}
-          </button>
-        </div>
-      </header>
-
-      {/* Main 3-Column Store Layout */}
-      <div className="sv-body">
-        {/* Left Sidebar */}
-        <aside className="sv-sidebar">
-          <div className="sv-sidebar-label">{t.categoriesTitle}</div>
-          {categories.map((cat) => (
-            <button
-              key={cat.name}
-              type="button"
-              className={`sv-cat-btn ${selectedCategory === cat.name ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(cat.name)}
-            >
-              {cat.icon}
-              <span>{cat.label}</span>
-            </button>
-          ))}
-        </aside>
-
-        {/* Center Products & Hero */}
-        <main className="sv-main">
-          {/* Hero Promotion Banner ជាមួយរូបភាព */}
-          <section className="sv-hero">
-            <div className="sv-hero-glow"></div>
-            <div className="sv-hero-content">
-              <span className="sv-hero-chip">
-                <Sparkles size={14} /> {t.heroBadge}
-              </span>
-              <h2>{t.heroTitle}</h2>
-              <p>{t.heroDesc}</p>
-              <button
-                type="button"
-                className="sv-hero-cta"
-                onClick={() => setSelectedCategory('Promotion')}
+            <div className="tm-branch-box">
+              <MapPin size={15} className="sv-orange" />
+              <select
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
               >
-                {t.exploreBtn}
-              </button>
-            </div>
-            <div className="sv-hero-image-box">
-              <img src={heroImg} alt="SV Mart Promotion" className="sv-hero-img" />
-            </div>
-          </section>
-
-          {/* Service Strip */}
-          <section className="sv-features">
-            <div className="sv-feat-card">
-              <Truck size={19} className="orange-text" />
-              <span>{t.feat1}</span>
-            </div>
-            <div className="sv-feat-card">
-              <CheckCircle size={19} className="orange-text" />
-              <span>{t.feat2}</span>
-            </div>
-            <div className="sv-feat-card">
-              <Store size={19} className="orange-text" />
-              <span>{t.feat3}</span>
-            </div>
-          </section>
-
-          {/* Product Grid Header + Sort Dropdown */}
-          <div className="sv-grid-header">
-            <div>
-              <h3>{selectedCategory === 'All' ? t.popularTitle : categories.find(c => c.name === selectedCategory)?.label}</h3>
-              <span className="sv-count">{filteredProducts.length} {t.itemsCount}</span>
-            </div>
-
-            <div className="sort-box">
-              <ArrowUpDown size={15} className="orange-text" />
-              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                <option value="popular">{t.sortPopular}</option>
-                <option value="low-high">{t.sortLowHigh}</option>
-                <option value="high-low">{t.sortHighLow}</option>
+                <option value="Phnom Penh (HQ)">Phnom Penh (HQ)</option>
+                <option value="Toul Kork Branch">Toul Kork Branch</option>
+                <option value="BKK1 Branch">BKK1 Branch</option>
               </select>
             </div>
           </div>
 
-          {/* Product Grid */}
-          <div className="sv-grid">
-            {filteredProducts.map((product) => (
-              <div className="sv-card" key={product.id}>
-                {product.isPromo && <div className="sv-promo-badge">SALE</div>}
-                <div className="sv-stock-pill">{t.inStock}: {product.stock}</div>
-                <div className="sv-card-emoji">{product.icon}</div>
-                <h4>{product.name}</h4>
-                <p className="sv-weight">{product.weight}</p>
-                <div className="sv-card-bottom">
-                  <div className="price-stack">
-                    {product.oldPrice && <span className="old-price">${product.oldPrice.toFixed(2)}</span>}
-                    <span className="sv-price">${product.price.toFixed(2)}</span>
+          <div className="tm-search-bar">
+            <Search size={18} className="tm-search-icon" />
+            <input
+              type="text"
+              placeholder={t.searchPlaceholder}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="tm-header-actions">
+            <button
+              type="button"
+              className="tm-icon-pill"
+              onClick={() => {
+                setTrackResult('');
+                setIsTrackModalOpen(true);
+              }}
+              title={t.trackOrder}
+            >
+              <Package size={16} />
+              <span className="hide-mobile">{t.trackOrder}</span>
+            </button>
+
+            <button
+              type="button"
+              className="tm-icon-pill"
+              onClick={() => setLanguage(language === 'en' ? 'kh' : 'en')}
+            >
+              <img src={language === 'en' ? khFlag : enFlag} alt="flag" className="tm-flag" />
+              <span className="hide-mobile">{language === 'en' ? 'ខ្មែរ' : 'EN'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="tm-circle-btn"
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              title="Toggle Theme"
+            >
+              {isDarkMode ? '☀️' : '🌙'}
+            </button>
+
+            <button
+              type="button"
+              className="tm-cart-circle"
+              onClick={() => setIsCartOpen(true)}
+            >
+              <ShoppingCart size={19} />
+              {totalItems > 0 && <span className="tm-cart-badge">{totalItems}</span>}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="tm-container">
+        {/* Hero Banner */}
+        <section className="tm-hero">
+          <div className="tm-hero-text">
+            <span className="tm-hero-tag">
+              <Sparkles size={13} /> SV Mart Online Pickup
+            </span>
+            <h2>{t.heroTitle}</h2>
+            <p>{t.heroDesc}</p>
+            <button
+              type="button"
+              className="tm-hero-btn"
+              onClick={() => setOnlyPromo(!onlyPromo)}
+            >
+              {t.heroBtn}
+            </button>
+          </div>
+          <div className="tm-hero-visual">
+            <img src={heroImg} alt="SV Mart Fresh Deals" />
+          </div>
+        </section>
+
+        {/* Section Title & Filter Bar */}
+        <div className="tm-section-head">
+          <h3>{t.allProducts}</h3>
+          <span className="tm-item-count">{filteredProducts.length} items</span>
+        </div>
+
+        <div className="tm-filter-bar">
+          <div className="tm-filter-left">
+            <button
+              type="button"
+              className={`tm-filter-chip ${selectedCategory === 'All' && !onlyPromo ? 'solid' : ''}`}
+              onClick={() => {
+                setSelectedCategory('All');
+                setOnlyPromo(false);
+              }}
+            >
+              <SlidersHorizontal size={14} /> {t.allCategories}
+            </button>
+
+            <select
+              className="tm-filter-select"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+            >
+              <option value="All">{t.allCategories}</option>
+              {categoryOptions.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              className={`tm-filter-chip ${onlyPromo ? 'solid' : ''}`}
+              onClick={() => setOnlyPromo(!onlyPromo)}
+            >
+              {t.offers}
+            </button>
+          </div>
+
+          <div className="tm-filter-right">
+            <select
+              className="tm-filter-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="popular">{t.sortBy}: {t.sortPopular}</option>
+              <option value="low-high">{t.sortLowHigh}</option>
+              <option value="high-low">{t.sortHighLow}</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Product Grid: 4 Columns Desktop / 2 Columns Mobile */}
+        <div className="tm-grid">
+          {filteredProducts.map((product) => (
+            <article className="tm-card" key={product.id}>
+              <div className="tm-card-badges">
+                {product.isPromo && <span className="badge-sale">SALE</span>}
+                <span className={`badge-stock ${product.stock_qty === 0 ? 'empty' : ''}`}>
+                  {product.stock_qty > 0 ? `${t.inStock}: ${product.stock_qty}` : t.outOfStock}
+                </span>
+              </div>
+
+              <div className="tm-card-emoji-wrap">{product.icon}</div>
+
+              <div className="tm-card-info">
+                <h4 className="tm-card-title">{product.name}</h4>
+                <div className="tm-card-meta">
+                  <span className="tm-weight">{product.weight}</span>
+                  <span className="tm-rating">
+                    <Star size={12} fill="#F59E0B" color="#F59E0B" /> 4.8
+                  </span>
+                </div>
+
+                <div className="tm-card-footer">
+                  <div className="tm-price-box">
+                    <span className="tm-price">${product.unit_price.toFixed(2)}</span>
+                    {product.oldPrice && (
+                      <span className="tm-old-price">${product.oldPrice.toFixed(2)}</span>
+                    )}
                   </div>
+
                   <button
                     type="button"
-                    className="sv-add-btn"
+                    className="tm-plus-btn"
+                    disabled={product.stock_qty === 0}
                     onClick={() => addToCart(product)}
+                    aria-label={`Add ${product.name}`}
                   >
-                    <Plus size={15} /> {t.addBtn}
+                    <Plus size={18} strokeWidth={2.5} />
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-        </main>
+            </article>
+          ))}
+        </div>
+      </main>
 
-        {/* Right Sidebar: Quick Categories & Special Offer Card (តាម Mockup) */}
-        <aside className="sv-right-panel">
-          <div className="right-widget">
-            <h4>{t.quickCatTitle}</h4>
-            <div className="quick-cat-grid">
-              <button type="button" onClick={() => setSelectedCategory('Snacks')}>🍿 <span>Snacks</span></button>
-              <button type="button" onClick={() => setSelectedCategory('Beverages')}>🥤 <span>Drinks</span></button>
-              <button type="button" onClick={() => setSelectedCategory('Instant Food')}>🍜 <span>Instant</span></button>
-              <button type="button" onClick={() => setSelectedCategory('Fresh & Frozen')}>🍎 <span>Fresh</span></button>
-            </div>
-          </div>
-
-          <div className="promo-offer-card">
-            <span className="promo-tag-pill">HOT DEAL</span>
-            <h4>{t.specialOfferTitle}</h4>
-            <p>{t.specialOfferDesc}</p>
-            <img src={heroImg} alt="Special Offer" className="promo-mini-img" />
-            <button type="button" onClick={() => setSelectedCategory('Promotion')}>
-              {t.specialOfferBtn}
-            </button>
-          </div>
-        </aside>
-      </div>
-
-      {/* Cart & Guest Checkout Drawer */}
+      {/* Slide-In Cart & Checkout Drawer */}
       {isCartOpen && (
-        <div className="sv-overlay" onClick={() => setIsCartOpen(false)}>
-          <div className="sv-drawer" onClick={(e) => e.stopPropagation()}>
-            <div className="sv-drawer-head">
-              <h3>{t.yourCart} ({totalItems})</h3>
-              <button type="button" className="sv-close" onClick={() => setIsCartOpen(false)}>
+        <div className="tm-overlay" onClick={() => setIsCartOpen(false)}>
+          <div className="tm-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="tm-drawer-head">
+              <div className="drawer-title-row">
+                <button
+                  type="button"
+                  className="tm-back-btn"
+                  onClick={() => setIsCartOpen(false)}
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <h3>{t.yourCart} ({totalItems})</h3>
+              </div>
+              <button type="button" className="tm-close-btn" onClick={() => setIsCartOpen(false)}>
                 <X size={20} />
               </button>
             </div>
 
-            <div className="sv-drawer-body">
+            <div className="tm-drawer-body">
               {orderSuccess ? (
-                <div className="sv-success-box">
-                  <CheckCircle size={48} className="success-icon" />
+                <div className="tm-success-card">
+                  <CheckCircle size={48} className="success-green" />
                   <h4>{t.orderConfirmed}</h4>
-                  <div className="order-code">{orderSuccess.code}</div>
-                  {orderSuccess.type === 'PICKUP' && (
-                    <div className="qr-verify-box">
-                      <QrCode size={72} />
-                      <span>Pickup Verification QR</span>
-                    </div>
-                  )}
-                  <p>{t.orderNote}</p>
+                  <div className="order-code-pill">{orderSuccess.order_code}</div>
+
+                  <div className="pin-box">
+                    <span>{t.pinLabel}</span>
+                    <strong>{orderSuccess.pickup_pin}</strong>
+                  </div>
+
+                  <div className="order-summary-grid">
+                    <div><span>Status:</span> <strong>{orderSuccess.status}</strong></div>
+                    <div><span>Payment:</span> <strong>{orderSuccess.payment_status}</strong></div>
+                    <div><span>{t.reservedUntilLabel}:</span> <small>{orderSuccess.reserved_until}</small></div>
+                    <div><span>Total:</span> <strong>${orderSuccess.total_amount.toFixed(2)}</strong></div>
+                  </div>
+
+                  <div className="qr-box">
+                    <QrCode size={72} />
+                    <small>{t.orderNote}</small>
+                  </div>
                 </div>
               ) : cart.length === 0 ? (
-                <div className="sv-empty">{t.emptyCart}</div>
+                <div className="tm-empty-cart">{t.emptyCart}</div>
               ) : (
                 <>
-                  <div className="sv-cart-list">
+                  <div className="tm-cart-items">
                     {cart.map((item) => (
-                      <div className="sv-cart-row" key={item.id}>
-                        <span className="sv-row-emoji">{item.icon}</span>
-                        <div className="sv-row-info">
+                      <div className="tm-cart-row" key={item.id}>
+                        <span className="tm-cart-emoji">{item.icon}</span>
+                        <div className="tm-cart-info">
                           <h5>{item.name}</h5>
-                          <span>${(item.price * item.qty).toFixed(2)}</span>
+                          <span>
+                            ${item.unit_price.toFixed(2)} × {item.quantity} = <strong>${item.line_total.toFixed(2)}</strong>
+                          </span>
                         </div>
-                        <div className="sv-qty-box">
-                          <button type="button" onClick={() => updateQty(item.id, -1)}><Minus size={14} /></button>
-                          <span>{item.qty}</span>
-                          <button type="button" onClick={() => updateQty(item.id, 1)}><Plus size={14} /></button>
+                        <div className="tm-qty-ctrl">
+                          <button type="button" onClick={() => updateQty(item.id, -1)}>
+                            <Minus size={14} />
+                          </button>
+                          <span>{item.quantity}</span>
+                          <button type="button" onClick={() => updateQty(item.id, 1)}>
+                            <Plus size={14} />
+                          </button>
                         </div>
                       </div>
                     ))}
                   </div>
 
-                  <form id="guest-checkout-form" onSubmit={handlePlaceOrder} className="sv-checkout-fields">
-                    <label className="field-title">{t.fulfillmentLabel}</label>
-                    <div className="toggle-pair">
+                  <form id="pickup-order-form" onSubmit={handlePlaceOrder} className="tm-checkout-form">
+                    <label className="form-label">{t.fulfillmentLabel}</label>
+                    <div className="tm-toggle-pair">
                       <button
                         type="button"
-                        className={fulfillment === 'DELIVERY' ? 'selected' : ''}
-                        onClick={() => setFulfillment('DELIVERY')}
-                      >
-                        {t.delivery}
-                      </button>
-                      <button
-                        type="button"
-                        className={fulfillment === 'PICKUP' ? 'selected' : ''}
-                        onClick={() => setFulfillment('PICKUP')}
+                        className={fulfillmentType === 'PICKUP' ? 'active' : ''}
+                        onClick={() => setFulfillmentType('PICKUP')}
                       >
                         {t.pickup}
                       </button>
-                    </div>
-
-                    <label className="field-title">{t.paymentLabel}</label>
-                    <div className="toggle-pair">
                       <button
                         type="button"
-                        className={paymentMethod === 'PAY_AT_MART' ? 'selected' : ''}
-                        onClick={() => setPaymentMethod('PAY_AT_MART')}
+                        className={fulfillmentType === 'DELIVERY' ? 'active' : ''}
+                        onClick={() => setFulfillmentType('DELIVERY')}
+                      >
+                        {t.delivery}
+                      </button>
+                    </div>
+
+                    <label className="form-label">{t.paymentLabel}</label>
+                    <div className="tm-toggle-pair">
+                      <button
+                        type="button"
+                        className={paymentStatus === 'UNPAID' ? 'active' : ''}
+                        onClick={() => setPaymentStatus('UNPAID')}
                       >
                         {t.payAtMart}
                       </button>
                       <button
                         type="button"
-                        className={paymentMethod === 'ONLINE' ? 'selected' : ''}
-                        onClick={() => setPaymentMethod('ONLINE')}
+                        className={paymentStatus === 'PAID' ? 'active' : ''}
+                        onClick={() => setPaymentStatus('PAID')}
                       >
-                        {t.onlinePay}
+                        {t.paidOnline}
                       </button>
                     </div>
 
-                    <div className="checkout-input-wrap">
-                      <Phone size={16} className="c-icon" />
+                    <div className="tm-input-group">
+                      <User size={16} />
+                      <input
+                        type="text"
+                        placeholder={t.namePlaceholder}
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    <div className="tm-input-group">
+                      <Phone size={16} />
                       <input
                         type="tel"
                         placeholder={t.phonePlaceholder}
@@ -569,42 +646,43 @@ function Customer() {
                       />
                     </div>
 
-                    {fulfillment === 'DELIVERY' && (
-                      <div className="checkout-input-wrap">
-                        <MapPin size={16} className="c-icon" />
-                        <input
-                          type="text"
-                          placeholder={t.addressPlaceholder}
-                          value={deliveryAddress}
-                          onChange={(e) => setDeliveryAddress(e.target.value)}
-                          required
-                        />
-                      </div>
-                    )}
+                    <div className="tm-input-group">
+                      <Mail size={16} />
+                      <input
+                        type="email"
+                        placeholder={t.emailPlaceholder}
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                      />
+                    </div>
                   </form>
                 </>
               )}
             </div>
 
             {cart.length > 0 && !orderSuccess && (
-              <div className="sv-drawer-foot">
-                <div className="sum-line">
+              <div className="tm-drawer-foot">
+                <div className="sum-row">
                   <span>{t.subtotal}</span>
                   <span>${subtotal.toFixed(2)}</span>
                 </div>
-                <div className="sum-line">
-                  <span>{t.deliveryFee}</span>
-                  <span>${deliveryFee.toFixed(2)}</span>
+                <div className="sum-row">
+                  <span>{t.taxLabel}</span>
+                  <span>${taxAmount.toFixed(2)}</span>
                 </div>
-                <div className="sum-line total">
+                <div className="sum-row total">
                   <span>{t.totalUsd}</span>
-                  <strong>${grandTotal.toFixed(2)}</strong>
+                  <strong>${totalAmount.toFixed(2)}</strong>
                 </div>
-                <div className="sum-line khr-line">
+                <div className="sum-row khr">
                   <span>{t.totalKhr}</span>
-                  <span>≈ {grandTotalKhr.toLocaleString()} ៛</span>
+                  <span>≈ {totalAmountKhr.toLocaleString()} ៛</span>
                 </div>
-                <button type="submit" form="guest-checkout-form" className="sv-primary-btn">
+                <button
+                  type="submit"
+                  form="pickup-order-form"
+                  className="tm-submit-btn"
+                >
                   {t.placeOrderBtn}
                 </button>
               </div>
@@ -615,58 +693,56 @@ function Customer() {
 
       {/* Track Order Modal */}
       {isTrackModalOpen && (
-        <div className="sv-overlay center" onClick={() => setIsTrackModalOpen(false)}>
-          <div className="sv-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="sv-drawer-head">
+        <div className="tm-overlay center" onClick={() => setIsTrackModalOpen(false)}>
+          <div className="tm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="tm-drawer-head">
               <h3>{t.trackTitle}</h3>
-              <button type="button" className="sv-close" onClick={() => setIsTrackModalOpen(false)}>
+              <button type="button" className="tm-close-btn" onClick={() => setIsTrackModalOpen(false)}>
                 <X size={20} />
               </button>
             </div>
-            <p className="modal-sub">{t.trackDesc}</p>
+            <p className="tm-modal-desc">{t.trackDesc}</p>
             <form onSubmit={handleTrackSubmit}>
               <input
                 type="text"
-                placeholder="Order Number (e.g. #SV-1024)"
+                className="tm-modal-input"
+                placeholder="Order Code (e.g. #SV-12345)"
                 value={orderNumberInput}
                 onChange={(e) => setOrderNumberInput(e.target.value)}
-                className="sv-modal-input"
                 required
               />
               <input
                 type="tel"
+                className="tm-modal-input"
                 placeholder={t.phonePlaceholder}
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
-                className="sv-modal-input"
                 required
               />
-              <button type="submit" className="sv-primary-btn">
+              <button type="submit" className="tm-submit-btn">
                 {t.checkStatusBtn}
               </button>
             </form>
-            {trackResult && <div className="track-status-card">{trackResult}</div>}
+            {trackResult && <div className="tm-track-result">{trackResult}</div>}
           </div>
         </div>
       )}
 
-      {/* Floating Cookie Consent Banner */}
+      {/* Floating Cookie Bar */}
       {!cookieConsent && (
-        <div className="sv-cookie-bar">
-          <div className="sv-cookie-left">
-            <div className="sv-cookie-icon">
-              <Cookie size={22} />
-            </div>
-            <div className="sv-cookie-text">
+        <div className="tm-cookie-bar">
+          <div className="tm-cookie-info">
+            <Cookie size={22} className="sv-orange" />
+            <div>
               <h4>{t.cookieTitle}</h4>
               <p>{t.cookieDesc}</p>
             </div>
           </div>
-          <div className="sv-cookie-actions">
-            <button type="button" className="cookie-btn-outline" onClick={handleDeclineCookies}>
+          <div className="tm-cookie-btns">
+            <button type="button" className="c-outline" onClick={handleDeclineCookies}>
               {t.cookieDecline}
             </button>
-            <button type="button" className="cookie-btn-solid" onClick={handleAcceptCookies}>
+            <button type="button" className="c-solid" onClick={handleAcceptCookies}>
               {t.cookieAccept}
             </button>
           </div>
