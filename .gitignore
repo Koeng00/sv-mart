@@ -16,9 +16,9 @@ backend/target/
 *.log
 
 # Frontend (Node / Vite)
-internal-web/node_modules/
-internal-web/dist/
-internal-web/.vite/
+node_modules/
+dist/
+.vite/
 npm-debug.log*
 
 # IDE & OS
